@@ -1,100 +1,63 @@
-name: VibeGram Test APK
+name: VibeGram Plugin Port Preflight
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
+  preflight:
+    if: github.ref == 'refs/heads/vibegram-plugin-port'
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 30
     steps:
-      - name: Validate Telegram credentials
-        env:
-          API_ID: ${{ secrets.TELEGRAM_API_ID }}
-          API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
-        run: |
-          [[ "$API_ID" =~ ^[1-9][0-9]{0,9}$ ]]
-          [[ "$API_HASH" =~ ^[a-fA-F0-9]{32}$ ]]
-      - name: Checkout
+      - name: Checkout port branch without credentials
         uses: actions/checkout@v4
         with:
-          submodules: recursive
           persist-credentials: false
-      - name: Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-disabled: true
-      - name: Install Android SDK
+          submodules: false
+      - name: Fetch pinned upstream source
         shell: bash
         run: |
           set -euo pipefail
-          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$RUNNER_TEMP/android-sdk}}"
-          mkdir -p "$sdk_root/cmdline-tools"
-          manager=""
-          if command -v sdkmanager >/dev/null 2>&1; then
-            manager="$(command -v sdkmanager)"
-          elif [[ -x "$sdk_root/cmdline-tools/latest/bin/sdkmanager" ]]; then
-            manager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
-          else
-            manager="$(find "$sdk_root/cmdline-tools" -type f -path '*/bin/sdkmanager' -print -quit)"
-          fi
-          if [[ -z "$manager" ]]; then
-            # Same command-line tools revision as the upstream Dockerfile.
-            staging="$(mktemp -d)"
-            curl --fail --location --retry 3 "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip" -o "$staging/tools.zip"
-            unzip -q "$staging/tools.zip" -d "$staging"
-            mv "$staging/cmdline-tools" "$sdk_root/cmdline-tools/vibegram-ci"
-            manager="$sdk_root/cmdline-tools/vibegram-ci/bin/sdkmanager"
-            rm -rf "$staging"
-          fi
-          export ANDROID_HOME="$sdk_root" ANDROID_SDK_ROOT="$sdk_root"
-          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk_root" "$sdk_root" >> "$GITHUB_ENV"
-          printf '%s\n' "$(dirname "$manager")" "$sdk_root/platform-tools" >> "$GITHUB_PATH"
-          "$manager" --version
-          # yes exits via SIGPIPE when sdkmanager finishes; check sdkmanager itself.
-          set +o pipefail
-          yes | "$manager" --sdk_root="$sdk_root" --licenses >/dev/null
-          set -o pipefail
-          "$manager" --sdk_root="$sdk_root" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
-          printf 'sdk.dir=%s\n' "$sdk_root" > local.properties
-      - name: Configure VibeGram test application
-        env:
-          API_ID: ${{ secrets.TELEGRAM_API_ID }}
-          API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
-          FIREBASE_CONFIG: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
+          git submodule update --init -- Tools/upstream-plugin-port/upstream
+          test "$(git -C Tools/upstream-plugin-port/upstream rev-parse HEAD)" = c3fb65ef65012d08a30e1074d5eaea7b81137a81
+      - name: Verify source dependencies and adapted patches
+        shell: bash
         run: |
-          python3 Tools/configure-vibegram-ci.py
-          # Ephemeral test key; subsequent builds need the same signing key for in-place upgrades.
-          rm -f TMessagesProj/config/release.keystore
-          keytool -genkeypair -keystore TMessagesProj/config/release.keystore -storepass android -keypass android -alias vibegram-test -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=VibeGram Test"
-      - name: Build ARM64 test APK
-        run: |
-          chmod +x gradlew
-          ./gradlew :TMessagesProj_App:assembleAfatDebug \
-            -PAPP_PACKAGE=com.vibegram.messenger \
-            -PRELEASE_STORE_PASSWORD=android \
-            -PRELEASE_KEY_PASSWORD=android \
-            -PRELEASE_KEY_ALIAS=vibegram-test \
-            --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" --stacktrace
-      - name: Verify APK package and signature
-        run: |
-          mapfile -t apks < <(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk')
-          [[ "${#apks[@]}" -eq 1 ]]
-          tools="$ANDROID_HOME/build-tools/36.0.0"
-          "$tools/apksigner" verify "${apks[0]}"
-          badging="$("$tools/aapt" dump badging "${apks[0]}")"
-          grep -Fq "package: name='com.vibegram.messenger'" <<< "$badging"
-          grep -Fq "application-label:'VibeGram'" <<< "$badging"
-          grep -Eq "^native-code:[[:space:]]+'arm64-v8a'[[:space:]]*$" <<< "$badging"
-      - name: Upload test APK
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path("Tools/upstream-plugin-port")
+          src = root / "upstream"
+          deps = json.loads((root / "dependencies.json").read_text())
+          assert (src / "upstream-commit").read_text().strip() == deps["telegramBase"]
+          required = ["src/native/Cargo.toml", "src/native/Cargo.lock", "src/native/rust-toolchain.toml", "src/core/build.gradle", "src/plugin-guard", "src/fork/helpers/plugins/QuickJs.kt", "src/fork/helpers/plugins/PluginManager.kt", "src/fork/ui/settings/PluginsActivity.kt", "src/fork/ui/settings/MarketPluginActivity.kt", "sdk/types/grants.json"]
+          for name in required:
+              assert (src / name).exists(), "Missing: " + name
+              print("Present:", name)
+          for p in (root / "patches").rglob("*.patch"):
+              assert p.read_bytes() == (src / p.relative_to(root)).read_bytes(), "Patch changed: " + str(p)
+          p = pathlib.Path("patches-native/rquickjs-sys-security.patch")
+          assert (root / p).read_bytes() == (src / p).read_bytes()
+          print("Pinned source and original patch bytes verified.")
+          PY
+          mkdir -p "$RUNNER_TEMP/vibegram-port-report"
+          status=0
+          for patch in Tools/upstream-plugin-port/adapted/*.patch; do
+            echo "Checking $patch"
+            if git apply --check --verbose "$patch" > "$RUNNER_TEMP/vibegram-port-report/$(basename "$patch").txt" 2>&1; then
+              echo "PASS: $patch"
+            else
+              echo "FAIL: $patch"
+              status=1
+            fi
+            cat "$RUNNER_TEMP/vibegram-port-report/$(basename "$patch").txt"
+          done
+          exit "$status"
+      - name: Upload diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: VibeGram-ARM64-Test
-          path: TMessagesProj_App/build/outputs/apk/**/*.apk
-          if-no-files-found: error
+          name: VibeGram-port-preflight
+          path: ${{ runner.temp }}/vibegram-port-report/
+          if-no-files-found: warn
           retention-days: 7
