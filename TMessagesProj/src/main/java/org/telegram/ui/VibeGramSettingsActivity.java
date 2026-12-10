@@ -19,6 +19,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     private static final int CHAT = 1;
     private static final int PRIVACY = 2;
     private static final int POWER = 3;
+    private static final int PLUGINS = 4;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -50,6 +51,9 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         items.add(SettingsActivity.SettingCell.Factory.of(POWER, 0xFFF38B31, 0xFFE26314,
                 R.drawable.settings_power, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
         items.add(UItem.asShadow(null));
+        items.add(SettingsActivity.SettingCell.Factory.of(PLUGINS, 0xFF527FFF, 0xFF3764D9,
+                R.drawable.settings_features, "Plugins", "Local plugins, permissions and safe mode"));
+        items.add(UItem.asShadow(null));
     }
 
     @Override
@@ -64,6 +68,9 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
                 break;
             case POWER:
                 destination = new LiteModeSettingsActivity();
+                break;
+            case PLUGINS:
+                destination = new VibeGramPluginsActivity();
                 break;
             default:
                 return;
