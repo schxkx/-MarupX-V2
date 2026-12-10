@@ -61,7 +61,7 @@ jobs:
           badging="$("$tools/aapt" dump badging "${apks[0]}")"
           grep -Fq "package: name='com.vibegram.messenger'" <<< "$badging"
           grep -Fq "application-label:'VibeGram'" <<< "$badging"
-          grep -Fxq "native-code: 'arm64-v8a'" <<< "$badging"
+          grep -Eq "^native-code:[[:space:]]+'arm64-v8a'[[:space:]]*$" <<< "$badging"
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
