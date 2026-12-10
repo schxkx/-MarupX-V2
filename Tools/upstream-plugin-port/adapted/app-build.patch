@@ -1,10 +1,10 @@
 diff --git a/TMessagesProj_App/build.gradle b/TMessagesProj_App/build.gradle
 --- a/TMessagesProj_App/build.gradle
 +++ b/TMessagesProj_App/build.gradle
-@@ -15,19 +15,27 @@
--    exclude group: 'androidx.recyclerview', module: 'recyclerview'
--}
--
+@@ -15,176 +15,248 @@
+     exclude group: 'androidx.recyclerview', module: 'recyclerview'
+ }
+ 
 -dependencies {
 -    implementation project(':TMessagesProj')
 -    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
@@ -21,34 +21,7 @@ diff --git a/TMessagesProj_App/build.gradle b/TMessagesProj_App/build.gradle
 -    lint {
 -        disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
 -    }
-+    exclude group: 'androidx.recyclerview', module: 'recyclerview'
-+}
-+
-+configurations {
-+    shadowhookAar { transitive = false }
-+}
-+
-+dependencies {
-+    implementation project(':TMessagesProj')
-+    implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
-+    implementation 'androidx.core:core:1.16.0'
-+    if (!rootProject.ext.inuPluginless) {
-+        implementation 'androidx.profileinstaller:profileinstaller:1.4.1'
-+        shadowhookAar 'com.bytedance.android:shadowhook:2.0.1'
-+    }
-+}
-+
-+android {
-+    compileSdk 36
-+    buildToolsVersion '36.0.0'
-+
-+    defaultConfig.applicationId = APP_PACKAGE
-+
-+
-+    lint {
-+        disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
-+    }
-@@ -35,25 +43,18 @@
+-
 -    compileOptions {
 -        sourceCompatibility JavaVersion.VERSION_17
 -        targetCompatibility JavaVersion.VERSION_17
@@ -74,25 +47,16 @@ diff --git a/TMessagesProj_App/build.gradle b/TMessagesProj_App/build.gradle
 -            storePassword RELEASE_STORE_PASSWORD
 -            keyAlias RELEASE_KEY_ALIAS
 -            keyPassword RELEASE_KEY_PASSWORD
-+    compileOptions {
-+        sourceCompatibility JavaVersion.VERSION_17
-+        targetCompatibility JavaVersion.VERSION_17
-+    }
-+
-+    androidResources {
-+        noCompress += "pack"
-+        localeFilters += ["zz"] + file('../TMessagesProj/src/main/res').listFiles()
-+            .findAll { it.name.startsWith('values-') && new File(it, 'strings_inu.xml').exists() }
-+            .collect { it.name - 'values-' }
-+    }
-+
-+    signingConfigs {
-+        release {
-+            storeFile file(System.getenv('RELEASE_KEYSTORE_PATH') ?: "../TMessagesProj/config/release.keystore")
-+            storePassword RELEASE_STORE_PASSWORD
-+            keyAlias RELEASE_KEY_ALIAS
-+            keyPassword RELEASE_KEY_PASSWORD
-@@ -70,9 +71,9 @@
+-        }
+-    }
+-
+-    packaging {
+-        jniLibs {
+-            useLegacyPackaging = true
+-        }
+-    }
+-
+-    buildTypes {
 -        debug {
 -            debuggable true
 -            jniDebuggable true
@@ -102,16 +66,8 @@ diff --git a/TMessagesProj_App/build.gradle b/TMessagesProj_App/build.gradle
 -            }
 -            minifyEnabled false
 -            shrinkResources false
-+        debug {
-+            debuggable true
-+            jniDebuggable true
-+            signingConfig signingConfigs.release
-+            if (APP_PACKAGE != "com.vibegram.messenger") {
-+                applicationIdSuffix ".beta"
-+            }
-+            minifyEnabled false
-+            shrinkResources false
-@@ -81,18 +82,6 @@
+-            multiDexEnabled true
+-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
 -            ndk.debugSymbolLevel = 'FULL'
 -        }
 -
@@ -130,13 +86,13 @@ diff --git a/TMessagesProj_App/build.gradle b/TMessagesProj_App/build.gradle
 -        release {
 -            debuggable false
 -            jniDebuggable false
-+            ndk.debugSymbolLevel = 'FULL'
-+        }
-+
-+        release {
-+            debuggable false
-+            jniDebuggable false
-@@ -106,15 +95,11 @@
+-            signingConfig signingConfigs.release
+-            minifyEnabled true
+-            shrinkResources true
+-            multiDexEnabled true
+-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
+-            ndk.debugSymbolLevel = 'FULL'
+-        }
 -    }
 -
 -    sourceSets.debug {
@@ -152,18 +108,36 @@ diff --git a/TMessagesProj_App/build.gradle b/TMessagesProj_App/build.gradle
 -    }
 -
 -    flavorDimensions = ["minApi"]
-+    }
-+
-+    sourceSets.debug {
-+        manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
-+    }
-+
-+    sourceSets.release {
-+        manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_SDK23.xml'
-+    }
-+
-+    flavorDimensions = ["minApi"]
-@@ -151,27 +136,37 @@
+-
+-    productFlavors {
+-        bundleAfat {
+-            ndk {
+-                if (APP_PACKAGE == "com.vibegram.messenger") {
+-                    abiFilters "arm64-v8a"
+-                } else {
+-                    abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+-                }
+-            }
+-            buildConfigField "boolean", "BUNDLE", "true"
+-        }
+-        afat {
+-            ndk {
+-                if (APP_PACKAGE == "com.vibegram.messenger") {
+-                    abiFilters "arm64-v8a"
+-                } else {
+-                    abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+-                }
+-            }
+-            sourceSets.debug {
+-                manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
+-            }
+-            sourceSets.release {
+-                manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_SDK23.xml'
+-            }
+-            sourceSets.standalone {
+-                manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
+-            }
+-            buildConfigField "boolean", "BUNDLE", "false"
 -        }
 -    }
 -
@@ -191,6 +165,137 @@ diff --git a/TMessagesProj_App/build.gradle b/TMessagesProj_App/build.gradle
 -    buildFeatures {
 -        buildConfig = true
 -    }
+-    namespace 'org.telegram.messenger.regular'
+-
+-    lint {
+-        checkReleaseBuilds = false
+-    }
+-}
+-
+-// Version code digit by flavor and the variant filter are in TelegramBuildAppPlugin.
+-telegramApp {
+-    apkName = "app.apk"
+-}
+-
+-apply plugin: 'com.google.gms.google-services'
++configurations {
++    shadowhookAar { transitive = false }
++}
++
++dependencies {
++    implementation project(':TMessagesProj')
++    implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
++    implementation 'androidx.core:core:1.16.0'
++    if (!rootProject.ext.inuPluginless) {
++        implementation 'androidx.profileinstaller:profileinstaller:1.4.1'
++        shadowhookAar 'com.bytedance.android:shadowhook:2.0.1'
++    }
++}
++
++android {
++    compileSdk 36
++    buildToolsVersion '36.0.0'
++
++    defaultConfig.applicationId = APP_PACKAGE
++
++
++    lint {
++        disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
++    }
++
++    compileOptions {
++        sourceCompatibility JavaVersion.VERSION_17
++        targetCompatibility JavaVersion.VERSION_17
++    }
++
++    androidResources {
++        noCompress += "pack"
++        localeFilters += ["zz"] + file('../TMessagesProj/src/main/res').listFiles()
++            .findAll { it.name.startsWith('values-') && new File(it, 'strings_inu.xml').exists() }
++            .collect { it.name - 'values-' }
++    }
++
++    signingConfigs {
++        release {
++            storeFile file(System.getenv('RELEASE_KEYSTORE_PATH') ?: "../TMessagesProj/config/release.keystore")
++            storePassword RELEASE_STORE_PASSWORD
++            keyAlias RELEASE_KEY_ALIAS
++            keyPassword RELEASE_KEY_PASSWORD
++        }
++    }
++
++    packaging {
++        jniLibs {
++            useLegacyPackaging = true
++        }
++    }
++
++    buildTypes {
++        debug {
++            debuggable true
++            jniDebuggable true
++            signingConfig signingConfigs.release
++            if (APP_PACKAGE != "com.vibegram.messenger") {
++                applicationIdSuffix ".beta"
++            }
++            minifyEnabled false
++            shrinkResources false
++            multiDexEnabled true
++            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
++            ndk.debugSymbolLevel = 'FULL'
++        }
++
++        release {
++            debuggable false
++            jniDebuggable false
++            signingConfig signingConfigs.release
++            minifyEnabled true
++            shrinkResources true
++            multiDexEnabled true
++            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
++            ndk.debugSymbolLevel = 'FULL'
++        }
++    }
++
++    sourceSets.debug {
++        manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
++    }
++
++    sourceSets.release {
++        manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_SDK23.xml'
++    }
++
++    flavorDimensions = ["minApi"]
++
++    productFlavors {
++        bundleAfat {
++            ndk {
++                if (APP_PACKAGE == "com.vibegram.messenger") {
++                    abiFilters "arm64-v8a"
++                } else {
++                    abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
++                }
++            }
++            buildConfigField "boolean", "BUNDLE", "true"
++        }
++        afat {
++            ndk {
++                if (APP_PACKAGE == "com.vibegram.messenger") {
++                    abiFilters "arm64-v8a"
++                } else {
++                    abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
++                }
++            }
++            sourceSets.debug {
++                manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
++            }
++            sourceSets.release {
++                manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_SDK23.xml'
++            }
++            sourceSets.standalone {
++                manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
++            }
++            buildConfigField "boolean", "BUNDLE", "false"
 +        }
 +    }
 +
@@ -228,18 +333,8 @@ diff --git a/TMessagesProj_App/build.gradle b/TMessagesProj_App/build.gradle
 +    buildFeatures {
 +        buildConfig = true
 +    }
-@@ -180,11 +175,88 @@
--    lint {
--        checkReleaseBuilds = false
--    }
--}
--
--// Version code digit by flavor and the variant filter are in TelegramBuildAppPlugin.
--telegramApp {
--    apkName = "app.apk"
--}
--
--apply plugin: 'com.google.gms.google-services'
++    namespace 'org.telegram.messenger.regular'
++
 +    lint {
 +        checkReleaseBuilds = false
 +    }
