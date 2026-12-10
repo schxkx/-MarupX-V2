@@ -71,7 +71,9 @@ android {
             debuggable true
             jniDebuggable true
             signingConfig signingConfigs.debug
-            applicationIdSuffix ".beta"
+            if (APP_PACKAGE != "com.vibegram.messenger") {
+                applicationIdSuffix ".beta"
+            }
             minifyEnabled false
             shrinkResources false
             multiDexEnabled true
@@ -120,13 +122,21 @@ android {
     productFlavors {
         bundleAfat {
             ndk {
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                if (APP_PACKAGE == "com.vibegram.messenger") {
+                    abiFilters "arm64-v8a"
+                } else {
+                    abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                }
             }
             buildConfigField "boolean", "BUNDLE", "true"
         }
         afat {
             ndk {
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                if (APP_PACKAGE == "com.vibegram.messenger") {
+                    abiFilters "arm64-v8a"
+                } else {
+                    abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                }
             }
             sourceSets.debug {
                 manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'

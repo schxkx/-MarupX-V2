@@ -1,4 +1,4 @@
-name: MarupX V2 Test APK
+name: VibeGram Test APK
 on:
   workflow_dispatch:
 permissions:
@@ -13,12 +13,13 @@ jobs:
           API_ID: ${{ secrets.TELEGRAM_API_ID }}
           API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
-          [[ "$API_ID" =~ ^[0-9]+$ ]]
+          [[ "$API_ID" =~ ^[1-9][0-9]{0,9}$ ]]
           [[ "$API_HASH" =~ ^[a-fA-F0-9]{32}$ ]]
       - name: Checkout
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          persist-credentials: false
       - name: Java
         uses: actions/setup-java@v4
         with:
@@ -26,52 +27,45 @@ jobs:
           java-version: '17'
       - name: Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
       - name: Install Android SDK
         run: |
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
-      - name: Configure test application
+      - name: Configure VibeGram test application
         env:
           API_ID: ${{ secrets.TELEGRAM_API_ID }}
           API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          FIREBASE_CONFIG: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
         run: |
-          python3 - <<'PY'
-          import os, re, json
-          from pathlib import Path
-          p = Path("TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
-          s = p.read_text()
-          s, n = re.subn(r'public static int APP_ID = \d+;', 'public static int APP_ID = ' + os.environ['API_ID'] + ';', s)
-          assert n == 1
-          s, n = re.subn(r'public static String APP_HASH = "[^"]*";', 'public static String APP_HASH = "' + os.environ['API_HASH'] + '";', s)
-          assert n == 1
-          for flag in ['SUPPORTS_PASSKEYS', 'SUPPORTS_FPNV', 'CHECK_UPDATES']:
-              s = s.replace(flag + ' = true;', flag + ' = false;')
-          s = s.replace('IS_BILLING_UNAVAILABLE = false;', 'IS_BILLING_UNAVAILABLE = true;')
-          p.write_text(s)
-          p = Path("TMessagesProj_App/build.gradle")
-          s = p.read_text()
-          assert s.count('applicationIdSuffix ".beta"') == 1
-          s = s.replace('applicationIdSuffix ".beta"', '')
-          s = s.replace('abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"', 'abiFilters "arm64-v8a"')
-          p.write_text(s)
-          j = json.loads(Path("TMessagesProj_App/google-services.json").read_text())
-          assert any(c['client_info']['android_client_info']['package_name'] == 'com.marupx.client' for c in j['client'])
-          PY
-          # Fresh test signing key; never distribute production builds with it.
+          python3 Tools/configure-vibegram-ci.py
+          # Ephemeral test key; subsequent builds need the same signing key for in-place upgrades.
           rm -f TMessagesProj/config/release.keystore
-          keytool -genkeypair -keystore TMessagesProj/config/release.keystore -storepass android -keypass android -alias marupx-test -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=MarupX Test"
+          keytool -genkeypair -keystore TMessagesProj/config/release.keystore -storepass android -keypass android -alias vibegram-test -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=VibeGram Test"
       - name: Build ARM64 test APK
         run: |
           chmod +x gradlew
           ./gradlew :TMessagesProj_App:assembleAfatDebug \
-            -PAPP_PACKAGE=com.marupx.client \
+            -PAPP_PACKAGE=com.vibegram.messenger \
             -PRELEASE_STORE_PASSWORD=android \
             -PRELEASE_KEY_PASSWORD=android \
-            -PRELEASE_KEY_ALIAS=marupx-test \
+            -PRELEASE_KEY_ALIAS=vibegram-test \
             --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" --stacktrace
+      - name: Verify APK package and signature
+        run: |
+          mapfile -t apks < <(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk')
+          [[ "${#apks[@]}" -eq 1 ]]
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify "${apks[0]}"
+          badging="$("$tools/aapt" dump badging "${apks[0]}")"
+          grep -Fq "package: name='com.vibegram.messenger'" <<< "$badging"
+          grep -Fq "application-label:'VibeGram'" <<< "$badging"
+          grep -Fxq "native-code: 'arm64-v8a'" <<< "$badging"
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: MarupX-V2-ARM64-Test
+          name: VibeGram-ARM64-Test
           path: TMessagesProj_App/build/outputs/apk/**/*.apk
           if-no-files-found: error
+          retention-days: 7
