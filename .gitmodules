@@ -84,3 +84,7 @@
 [submodule "TMessagesProj/jni/mtproto-engine"]
 	path = TMessagesProj/jni/mtproto-engine
 	url = https://github.com/TelegramMessenger/mtproto-engine.git
+
+[submodule "entiny-plugin-port-source"]
+	path = Tools/upstream-plugin-port/upstream
+	url = https://github.com/entinyGram/android.git

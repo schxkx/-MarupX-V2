@@ -1,0 +1,61 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+--- a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
++++ b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+@@ -420,7 +420,10 @@
+-        return requestToken;
+-    }
+-
+-    private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+-        if (BuildVars.LOGS_ENABLED) {
+-            FileLog.d("send request " + object + " with token = " + requestToken);
+-        }
++        return requestToken;
++    }
++
++    public void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
++        if (desu.inugram.helpers.plugins.telegram.PluginRpc.maybeIntercept(this, object, onComplete, onCompleteTimestamp, onQuickAck, onWriteToSocket, flags, datacenterId, connectionType, immediate, requestToken, currentAccount)) {
++            return;
++        }
++        if (BuildVars.LOGS_ENABLED) {
++            FileLog.d("send request " + object + " with token = " + requestToken);
++        }
+@@ -617,5 +620,6 @@
+-    public void cancelRequest(int token, boolean notifyServer, Runnable onCancelled) {
+-        Utilities.stageQueue.postRunnable(() -> {
+-            if (onCancelled != null) {
+-                listenCancel(token, () -> {
+-                    Utilities.stageQueue.postRunnable(onCancelled);
++    public void cancelRequest(int token, boolean notifyServer, Runnable onCancelled) {
++        Utilities.stageQueue.postRunnable(() -> {
++            desu.inugram.helpers.plugins.telegram.PluginRpc.onRequestCancelled(currentAccount, token, notifyServer, onCancelled);
++            if (onCancelled != null) {
++                listenCancel(token, () -> {
++                    Utilities.stageQueue.postRunnable(onCancelled);
+@@ -631,6 +635,7 @@
+-
+-    public void cancelRequestsForGuid(int guid) {
+-        Utilities.stageQueue.postRunnable(() -> {
+-            native_cancelRequestsForGuid(currentAccount, guid);
+-        });
+-    }
++
++    public void cancelRequestsForGuid(int guid) {
++        Utilities.stageQueue.postRunnable(() -> {
++            desu.inugram.helpers.plugins.telegram.PluginRpc.onRequestsCancelledForGuid(currentAccount, guid);
++            native_cancelRequestsForGuid(currentAccount, guid);
++        });
++    }
+@@ -639,6 +644,7 @@
+-        if (guid == 0) {
+-            return;
+-        }
+-        native_bindRequestToGuid(currentAccount, requestToken, guid);
+-    }
+-
++        if (guid == 0) {
++            return;
++        }
++        desu.inugram.helpers.plugins.telegram.PluginRpc.onRequestBoundToGuid(currentAccount, requestToken, guid);
++        native_bindRequestToGuid(currentAccount, requestToken, guid);
++    }
++

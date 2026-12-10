@@ -1,0 +1,40 @@
+{
+  "upstream": "entinyGram/android",
+  "commit": "c3fb65ef65012d08a30e1074d5eaea7b81137a81",
+  "telegramBase": "4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7",
+  "vibegramBase": "37aace9146f5b0d930f423a002c49fc7e0bf8c94",
+  "sourceSubmodule": "Tools/upstream-plugin-port/upstream",
+  "build": {
+    "rust": "1.99.1",
+    "ndk": "29.0.14206865",
+    "cmake": "3.31.6",
+    "abi": "arm64-v8a",
+    "quickJsCrate": "rquickjs-sys",
+    "quickJsVersion": "0.14.0",
+    "quickJsSha256": "cee271d0eeba64f0915b846cb7ae02e16faf3dfdffdca91731101d9d30fe3423",
+    "core": "src/core",
+    "pluginGuard": "src/plugin-guard",
+    "kotlinSource": "src/fork",
+    "nativeSource": "src/native",
+    "grantDefinitions": "sdk/types/grants.json",
+    "shadowhook": "2.0.1"
+  },
+  "candidates": [
+    {
+      "file": "adapted/app-build.patch",
+      "target": "TMessagesProj_App/build.gradle",
+      "hunks": 7
+    },
+    {
+      "file": "adapted/plugin-notification.patch",
+      "target": "TMessagesProj/src/main/AndroidManifest.xml",
+      "hunks": 1
+    },
+    {
+      "file": "adapted/plugin-rpc.patch",
+      "target": "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java",
+      "hunks": 4
+    }
+  ],
+  "status": "staged-only"
+}

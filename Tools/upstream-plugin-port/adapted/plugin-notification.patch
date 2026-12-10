@@ -1,0 +1,12 @@
+diff --git a/TMessagesProj/src/main/AndroidManifest.xml b/TMessagesProj/src/main/AndroidManifest.xml
+--- a/TMessagesProj/src/main/AndroidManifest.xml
++++ b/TMessagesProj/src/main/AndroidManifest.xml
+@@ -405,2 +405,6 @@
+-        <activity
+-            android:name="org.telegram.ui.PopupNotificationActivity"
++        <activity-alias
++            android:name="desu.inugram.PluginNotificationClick"
++            android:targetActivity="org.telegram.ui.LaunchActivity"
++            android:exported="false"/>
++        <activity
++            android:name="org.telegram.ui.PopupNotificationActivity"

@@ -1,0 +1,330 @@
+diff --git a/TMessagesProj_App/build.gradle b/TMessagesProj_App/build.gradle
+--- a/TMessagesProj_App/build.gradle
++++ b/TMessagesProj_App/build.gradle
+@@ -15,19 +15,27 @@
+-    exclude group: 'androidx.recyclerview', module: 'recyclerview'
+-}
+-
+-dependencies {
+-    implementation project(':TMessagesProj')
+-    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+-    implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
+-}
+-
+-android {
+-    compileSdk 36
+-    buildToolsVersion '36.0.0'
+-
+-    defaultConfig.applicationId = APP_PACKAGE
+-
+-
+-    lint {
+-        disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
+-    }
++    exclude group: 'androidx.recyclerview', module: 'recyclerview'
++}
++
++configurations {
++    shadowhookAar { transitive = false }
++}
++
++dependencies {
++    implementation project(':TMessagesProj')
++    implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
++    implementation 'androidx.core:core:1.16.0'
++    if (!rootProject.ext.inuPluginless) {
++        implementation 'androidx.profileinstaller:profileinstaller:1.4.1'
++        shadowhookAar 'com.bytedance.android:shadowhook:2.0.1'
++    }
++}
++
++android {
++    compileSdk 36
++    buildToolsVersion '36.0.0'
++
++    defaultConfig.applicationId = APP_PACKAGE
++
++
++    lint {
++        disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
++    }
+@@ -35,25 +43,18 @@
+-    compileOptions {
+-        sourceCompatibility JavaVersion.VERSION_17
+-        targetCompatibility JavaVersion.VERSION_17
+-
+-        coreLibraryDesugaringEnabled true
+-    }
+-
+-    androidResources {
+-        noCompress += "pack"
+-        localeFilters += ["zz"]
+-    }
+-
+-    signingConfigs {
+-        debug {
+-            storeFile file("../TMessagesProj/config/release.keystore")
+-            storePassword RELEASE_STORE_PASSWORD
+-            keyAlias RELEASE_KEY_ALIAS
+-            keyPassword RELEASE_KEY_PASSWORD
+-        }
+-
+-        release {
+-            storeFile file("../TMessagesProj/config/release.keystore")
+-            storePassword RELEASE_STORE_PASSWORD
+-            keyAlias RELEASE_KEY_ALIAS
+-            keyPassword RELEASE_KEY_PASSWORD
++    compileOptions {
++        sourceCompatibility JavaVersion.VERSION_17
++        targetCompatibility JavaVersion.VERSION_17
++    }
++
++    androidResources {
++        noCompress += "pack"
++        localeFilters += ["zz"] + file('../TMessagesProj/src/main/res').listFiles()
++            .findAll { it.name.startsWith('values-') && new File(it, 'strings_inu.xml').exists() }
++            .collect { it.name - 'values-' }
++    }
++
++    signingConfigs {
++        release {
++            storeFile file(System.getenv('RELEASE_KEYSTORE_PATH') ?: "../TMessagesProj/config/release.keystore")
++            storePassword RELEASE_STORE_PASSWORD
++            keyAlias RELEASE_KEY_ALIAS
++            keyPassword RELEASE_KEY_PASSWORD
+@@ -70,9 +71,9 @@
+-        debug {
+-            debuggable true
+-            jniDebuggable true
+-            signingConfig signingConfigs.debug
+-            if (APP_PACKAGE != "com.vibegram.messenger") {
+-                applicationIdSuffix ".beta"
+-            }
+-            minifyEnabled false
+-            shrinkResources false
++        debug {
++            debuggable true
++            jniDebuggable true
++            signingConfig signingConfigs.release
++            if (APP_PACKAGE != "com.vibegram.messenger") {
++                applicationIdSuffix ".beta"
++            }
++            minifyEnabled false
++            shrinkResources false
+@@ -81,18 +82,6 @@
+-            ndk.debugSymbolLevel = 'FULL'
+-        }
+-
+-        standalone {
+-            debuggable false
+-            jniDebuggable false
+-            signingConfig signingConfigs.release
+-            applicationIdSuffix ".web"
+-            minifyEnabled true
+-            shrinkResources true
+-            multiDexEnabled true
+-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
+-            ndk.debugSymbolLevel = 'FULL'
+-        }
+-
+-        release {
+-            debuggable false
+-            jniDebuggable false
++            ndk.debugSymbolLevel = 'FULL'
++        }
++
++        release {
++            debuggable false
++            jniDebuggable false
+@@ -106,15 +95,11 @@
+-    }
+-
+-    sourceSets.debug {
+-        manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest.xml'
+-    }
+-
+-    sourceSets.standalone {
+-        manifest.srcFile '../TMessagesProj/config/release/AndroidManifest.xml'
+-    }
+-
+-    sourceSets.release {
+-        manifest.srcFile '../TMessagesProj/config/release/AndroidManifest.xml'
+-    }
+-
+-    flavorDimensions = ["minApi"]
++    }
++
++    sourceSets.debug {
++        manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
++    }
++
++    sourceSets.release {
++        manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_SDK23.xml'
++    }
++
++    flavorDimensions = ["minApi"]
+@@ -151,27 +136,37 @@
+-        }
+-    }
+-
+-    defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
+-
+-    defaultConfig {
+-        minSdk 23
+-        targetSdk 36
+-        versionName APP_VERSION_NAME
+-        ndkVersion "27.2.12479018"
+-
+-        multiDexEnabled true
+-
+-        vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
+-
+-        externalNativeBuild {
+-            cmake {
+-                version '3.22.1'
+-                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' // , '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+-                targets 'tmessages.49', 'twidget'
+-            }
+-        }
+-    }
+-
+-    buildFeatures {
+-        buildConfig = true
+-    }
++        }
++    }
++
++    defaultConfig.versionCode = rootProject.ext.verCode
++
++    defaultConfig {
++        buildConfigField "boolean", "INU_PLUGINLESS", rootProject.ext.inuPluginless.toString()
++        minSdk 23
++        targetSdk 36
++        versionName rootProject.ext.verName
++        ndkVersion "29.0.14206865"
++
++        ndk {
++            abiFilters "arm64-v8a"
++        }
++
++        if (!rootProject.ext.inuPluginless) externalNativeBuild {
++            cmake {
++                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-26' // , '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
++                targets 'lsplant'
++                if (rootProject.ext.ccachePath) {
++                    arguments += ["-DCMAKE_C_COMPILER_LAUNCHER=${rootProject.ext.ccachePath}", "-DCMAKE_CXX_COMPILER_LAUNCHER=${rootProject.ext.ccachePath}"]
++                }
++            }
++        }
++    }
++
++    if (!rootProject.ext.inuPluginless) externalNativeBuild {
++        cmake {
++            path 'jni/CMakeLists.txt'
++            version '3.31.6'
++        }
++    }
++
++    buildFeatures {
++        buildConfig = true
++    }
+@@ -180,11 +175,88 @@
+-    lint {
+-        checkReleaseBuilds = false
+-    }
+-}
+-
+-// Version code digit by flavor and the variant filter are in TelegramBuildAppPlugin.
+-telegramApp {
+-    apkName = "app.apk"
+-}
+-
+-apply plugin: 'com.google.gms.google-services'
++    lint {
++        checkReleaseBuilds = false
++    }
++
++}
++
++telegramApp {
++    apkName = "app.apk"
++}
++
++apply plugin: 'com.google.gms.google-services'
++
++if (rootProject.ext.inuPluginless) return
++
++def shadowhookJniLibsDir = file("$buildDir/shadowhookJniLibs")
++
++tasks.register('unpackShadowhook', Copy) {
++    from({ zipTree(configurations.shadowhookAar.singleFile) }) {
++        include 'jni/**/libshadowhook.so'
++        include 'jni/**/libshadowhook_nothing.so'
++        eachFile { it.path = it.path.replaceFirst('^jni/', '') }
++        includeEmptyDirs = false
++    }
++    into shadowhookJniLibsDir
++}
++
++android.sourceSets.main.jniLibs.srcDirs += shadowhookJniLibsDir
++tasks.matching { it.name ==~ /merge.*JniLibFolders/ }.configureEach {
++    dependsOn 'unpackShadowhook'
++}
++
++def rustModuleDir = file("$projectDir/native")
++def rustJniLibsDir = file("$buildDir/rustJniLibs")
++def userHome = System.getProperty('user.home')
++def cargoHome = System.getenv('CARGO_HOME') ?: "$userHome/.cargo"
++def cargoCandidates = [
++    System.getenv('CARGO'),
++    project.findProperty('cargo.bin'),
++    "$cargoHome/bin/cargo",
++    "$userHome/.cargo/bin/cargo",
++    "/etc/profiles/per-user/${System.getProperty('user.name')}/bin/cargo",
++    "$userHome/.nix-profile/bin/cargo",
++    "/run/current-system/sw/bin/cargo",
++    "/opt/homebrew/bin/cargo",
++    "/usr/local/bin/cargo",
++]
++def cargoFile = cargoCandidates.findAll { it }.collect { file(it) }.find { it.isFile() }
++def cargoExe = cargoFile?.absolutePath ?: 'cargo'
++def cargoPathDirs = [cargoFile?.parentFile?.absolutePath, "$cargoHome/bin", "$userHome/.cargo/bin"].findAll { it }
++
++def inuNativeProfiles = [debug: 'profiling', release: 'release']
++inuNativeProfiles.each { buildType, cargoProfile ->
++    def taskName = "buildInuNative${buildType.capitalize()}"
++    def outputDir = new File(rustJniLibsDir, buildType)
++    tasks.register(taskName, Exec) {
++        workingDir rustModuleDir
++        environment 'ANDROID_NDK_HOME', android.ndkDirectory.absolutePath
++        environment 'PATH', (cargoPathDirs + [System.getenv('PATH') ?: '']).join(File.pathSeparator)
++        def prebuilt = file("${android.ndkDirectory}/toolchains/llvm/prebuilt")
++        def ndkHost = prebuilt.listFiles()?.find { it.isDirectory() }
++        def libclangCandidates = [
++            project.findProperty('libclang.path'),
++            ndkHost ? new File(ndkHost, 'lib').absolutePath : null,
++            ndkHost ? new File(ndkHost, 'lib64').absolutePath : null,
++            '/Library/Developer/CommandLineTools/usr/lib',
++            '/opt/homebrew/opt/llvm/lib', '/usr/local/opt/llvm/lib',
++            '/run/current-system/sw/lib', "${System.getProperty('user.home')}/.nix-profile/lib",
++            '/usr/lib/llvm/lib', '/usr/lib',
++        ]
++        def libclangDir = libclangCandidates.findAll { it }.find { dir ->
++            def d = file(dir)
++            d.isDirectory() && d.listFiles()?.any { it.name ==~ /libclang\.(dylib|so)(\..*)?/ }
++        }
++        if (libclangDir != null) environment 'LIBCLANG_PATH', libclangDir
++        commandLine cargoExe, 'ndk', '-t', 'arm64-v8a', '-o', outputDir.absolutePath, 'build', '--profile', cargoProfile
++    }
++
++    android.sourceSets[buildType].jniLibs.srcDirs += outputDir
++    tasks.matching { it.name ==~ /merge${buildType.capitalize()}.*JniLibFolders/ }.configureEach {
++        dependsOn taskName
++    }
++}
++
++androidComponents {
++    onVariants(selector().withBuildType('debug')) { variant ->
++        variant.packaging.jniLibs.keepDebugSymbols.add('**/libinu_native.so')
++    }
++}
