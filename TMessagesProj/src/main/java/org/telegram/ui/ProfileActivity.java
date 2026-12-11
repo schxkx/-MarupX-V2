@@ -1817,6 +1817,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         canvas.drawRect(0, 0, getMeasuredWidth(), y1, backgroundPaint);
                     }
                 }
+                if (vibegramIsOwnProfile() && VibeGramSpecialsActivity.enabled(getUserConfig().getClientUserId(), "animated")) {
+                    VibeGramSpecialsActivity.drawProfileParticles(canvas, getMeasuredWidth(), y1,
+                            VibeGramSpecialsActivity.style(getUserConfig().getClientUserId()), 1f);
+                    if (!capturing && isShown()) postInvalidateDelayed(40);
+                }
                 if (hasEmoji && !capturing) {
                     final float loadedScale = emojiLoadedT.set(isEmojiLoaded());
                     boolean shoudIgnore = openAnimationInProgress && playProfileAnimation == 2;
@@ -3504,6 +3509,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (colored > 0f) {
                     backdrop.draw(canvas, colored);
+                }
+                if (vibegramIsOwnProfile() && VibeGramSpecialsActivity.enabled(getUserConfig().getClientUserId(), "animated")) {
+                    VibeGramSpecialsActivity.drawProfileParticles(canvas, getMeasuredWidth(), getMeasuredHeight(),
+                            VibeGramSpecialsActivity.style(getUserConfig().getClientUserId()), transition);
+                    if (isShown()) postInvalidateDelayed(40);
                 }
             }
 
