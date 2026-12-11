@@ -889,7 +889,6 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                     final java.util.ArrayList<String> pinned = new java.util.ArrayList<>();
                     final java.util.ArrayList<String> ordinary = new java.util.ArrayList<>();
                     for (String url : localUrls) {
-                        if (localFlag("hidden", url)) continue;
                         if (localFlag("pinned", url)) pinned.add(url); else ordinary.add(url);
                     }
                     int before = items.size();
@@ -902,16 +901,6 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                     for (int i = 0; i < (spanCountLeft <= 0 ? 3 : spanCountLeft); ++i) {
                         items.add(UItem.asFlicker(1 + i, FlickerLoadingView.STAR_GIFT).setSpanCount(1));
                     }
-                }
-            }
-            if (showLocal) {
-                final java.util.ArrayList<String> hidden = new java.util.ArrayList<>();
-                for (String url : localUrls) if (localFlag("hidden", url)) hidden.add(url);
-                if (!hidden.isEmpty()) {
-                    UItem toggle = localSection((showHiddenLocal ? "Versteckte Vorschauen ausblenden" : "Versteckte Vorschauen anzeigen") + " (" + hidden.size() + ")");
-                    toggle.object = LOCAL_HIDDEN_TOGGLE;
-                    items.add(toggle);
-                    if (showHiddenLocal) addLocalGiftItems(items, hidden);
                 }
             }
             if (parent.list == list) {
@@ -1018,7 +1007,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
 
         public boolean onItemLongPress(UItem item, View view, int position, float x, float y) {
             if (item.object instanceof LocalPreviewGift) {
-                return showLocalGiftMenu((LocalPreviewGift) item.object, view);
+                return true; // Local preview editing belongs exclusively to VibeGram Tools.
             }
             if (list == null) return false;
             if (view instanceof GiftSheet.GiftCell && item.object instanceof TL_stars.SavedStarGift) {
