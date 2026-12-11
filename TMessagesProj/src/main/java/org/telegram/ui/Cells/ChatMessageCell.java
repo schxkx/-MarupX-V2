@@ -15689,7 +15689,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (savedDate != 0 || forwardDate != 0) date = savedDate != 0 ? savedDate : forwardDate;
         }
         if (date <= 0 || date == 0x7FFFFFFE) return nativeTime;
-        String formatted = vibegramFormatMessageDate(date);
+        String formatted;
+        if (org.telegram.messenger.VibeGramAdvanced.enabled("compact_timestamp")) {
+            formatted = (org.telegram.messenger.VibeGramAdvanced.enabled("compact_seconds")
+                    ? LocaleController.getInstance().getFormatterDayWithSeconds()
+                    : LocaleController.getInstance().getFormatterDay()).format(date * 1000L);
+        } else {
+            formatted = vibegramFormatMessageDate(date);
+        }
         if (edited && current.realDate == 0 && !current.isRepostPreview) {
             formatted = getString(R.string.EditedMessage) + " " + formatted;
         }
