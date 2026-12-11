@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "themes": [
+    {
+      "name": "VibeGram Neon",
+      "file": "neon.attheme"
+    },
+    {
+      "name": "VibeGram Violet",
+      "file": "violet.attheme"
+    },
+    {
+      "name": "VibeGram Gold",
+      "file": "gold.attheme"
+    }
+  ]
+}
