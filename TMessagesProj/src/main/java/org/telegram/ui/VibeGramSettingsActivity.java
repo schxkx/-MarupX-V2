@@ -32,6 +32,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     private static final int PLUGINS = 4;
     private static final int LARP_TOOLS = 5;
     private static final int TEXT_AUDIO = 6;
+    private static final int ADVANCED = 7;
     private LocalSpeech activeSpeech;
 
     @Override
@@ -59,6 +60,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         items.add(MenuRow.Factory.of(PLUGINS, R.drawable.msg_permissions, "Plugins", "Lokale Plugins und Berechtigungen"));
         items.add(MenuRow.Factory.of(LARP_TOOLS, R.drawable.msg2_folder, "VibeGram Tools", "Profil, NFT und Automatisierung"));
         items.add(MenuRow.Factory.of(TEXT_AUDIO, R.drawable.msg_calls_regular, "Text zu Audio", "Text vorlesen und als Audiodatei teilen"));
+        items.add(MenuRow.Factory.of(ADVANCED, R.drawable.msg_permissions, "Advanced Features", "Chat, Medien und Übertragungen"));
         items.add(UItem.asShadow("Developed by @marup\nTelegram base " + BuildVars.BUILD_VERSION_STRING));
     }
 
@@ -70,6 +72,9 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         }
         final BaseFragment destination;
         switch (item.id) {
+            case ADVANCED:
+                destination = new AdvancedActivity();
+                break;
             case PLUGINS:
                 destination = new VibeGramPluginsActivity();
                 break;
@@ -281,6 +286,24 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             engine = null;
             handler.removeCallbacksAndMessages(null);
         }
+    }
+
+    public static final class AdvancedActivity extends UniversalFragment {
+        private static final String[] KEYS = {"download", "upload", "notes", "first", "double_edit", "dust", "message_menu", "sticker_confirm", "gif_confirm"};
+        private static final String[] LABELS = {"Download-Boost (experimentell)", "Upload-Boost (experimentell)", "Chatnotizen", "Zur ältesten Nachricht springen", "Doppeltippen zum Bearbeiten", "Staubeffekt zusätzlich aktivieren", "Nachrichtenmenü: ID, TXT, PNG", "Sticker vor dem Senden bestätigen", "GIF vor dem Senden bestätigen"};
+        @Override protected CharSequence getTitle() { return "Advanced Features"; }
+        @Override protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+            items.add(UItem.asHeader("SnowGram-inspirierte Erweiterungen"));
+            for (int i = 0; i < KEYS.length; i++) items.add(UItem.asCheck(100+i, LABELS[i]).setChecked(org.telegram.messenger.VibeGramAdvanced.enabled(KEYS[i])));
+            items.add(UItem.asShadow("Boosts gelten für neue Übertragungen. Serverlimits bleiben bestehen. Chatmenü beim erneuten Öffnen aktualisiert."));
+        }
+        @Override protected void onClick(UItem item, View view, int position, float x, float y) {
+            int i = item.id - 100;
+            if (i < 0 || i >= KEYS.length) return;
+            org.telegram.messenger.VibeGramAdvanced.set(KEYS[i], !org.telegram.messenger.VibeGramAdvanced.enabled(KEYS[i]));
+            listView.adapter.update(true);
+        }
+        @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) { return false; }
     }
 
     public static final class LarpToolsActivity extends UniversalFragment {
