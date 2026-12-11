@@ -1737,7 +1737,7 @@ public class ChatActivity extends BaseFragment implements
     private LinearLayout vibegramChatGiftCard;
     private Runnable vibegramChatGiftTimer;
     private int vibegramChatGiftRequest;
-    private final static int vibegram_chat_gift_preview = 90702;
+    private final static int vibegram_chat_gift_preview = 76;
 
     private boolean canShowVibegramChatGift() {
         return !paused && !inPreviewMode && chatMode == MODE_DEFAULT &&
@@ -1791,9 +1791,9 @@ public class ChatActivity extends BaseFragment implements
                 android.widget.Toast.makeText(getParentActivity(), "Invalid collectible link", android.widget.Toast.LENGTH_SHORT).show();
                 return;
             }
-            AndroidUtilities.runOnUIThread(() -> showVibegramChatGiftCard(url));
+            AndroidUtilities.runOnUIThread(() -> showVibegramChatGiftCard(url), 250);
         });
-        showDialog(builder.create());
+        showDialog(builder.create(), true, null);
     }
 
     private TextView vibegramChatGiftText(Context context, String value, int size) {
@@ -4008,7 +4008,7 @@ public class ChatActivity extends BaseFragment implements
             @Override
             public void onItemClick(final int id) {
                 if (id == vibegram_chat_gift_preview) {
-                    showVibegramChatGiftInput();
+                    AndroidUtilities.runOnUIThread(() -> showVibegramChatGiftInput(), 250);
                     return;
                 }
                 // the chat's menu is also opened from the sidebar: what it does is in the chat
