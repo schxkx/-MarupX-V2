@@ -311,6 +311,35 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) { return false; }
     }
 
+    public static final class GhostActivity extends UniversalFragment {
+        private static final String[] KEYS = {"online", "read", "typing", "record", "upload", "story", "read_reply", "read_send"};
+        private static final String[] TITLES = {"Online-Status verbergen", "Lesebestätigungen verbergen", "Tippstatus verbergen", "Aufnahmestatus verbergen", "Uploadstatus verbergen", "Story-Aufrufe verbergen (experimentell)", "Beim Antworten als gelesen markieren", "Beim Senden als gelesen markieren"};
+        @Override protected CharSequence getTitle() { return "Ghost Mode"; }
+        @Override protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+            items.add(UItem.asHeader("Ghost Mode"));
+            boolean on = org.telegram.messenger.VibeGramGhost.get(currentAccount, "enabled");
+            items.add(UItem.asCheck(1, "Ghost Mode aktivieren").setChecked(on));
+            if (on) {
+                for (int i = 0; i < KEYS.length; i++) {
+                    if (i >= 6 && !org.telegram.messenger.VibeGramGhost.get(currentAccount, "read")) continue;
+                    items.add(UItem.asCheck(100+i, TITLES[i]).setChecked(org.telegram.messenger.VibeGramGhost.get(currentAccount, KEYS[i])));
+                }
+            }
+            items.add(UItem.asHeader("Online-Status"));
+            items.add(UItem.asCheck(2, "Immer online (solange Prozess aktiv)").setChecked(org.telegram.messenger.VibeGramGhost.get(currentAccount, "always")));
+            items.add(UItem.asCheck(3, "Wechselnder Online-Status (experimentell)").setChecked(org.telegram.messenger.VibeGramGhost.get(currentAccount, "random")));
+            items.add(UItem.asCheck(4, "Ghost-Schnellschalter im Chatmenü").setChecked(org.telegram.messenger.VibeGramGhost.get(currentAccount, "button")));
+            items.add(UItem.asShadow("Nur diese App. Andere Geräte, Serververhalten und Medien-Lesestatus können Aktivität offenlegen. Leseregeln beim Senden gelten für normale Einzelchats, nicht Secret Chats. Ausstehende Bestätigungen nur im Arbeitsspeicher. Story-Schutz experimentell. Chatmenü nach erneutem Öffnen aktualisiert."));
+        }
+        @Override protected void onClick(UItem item, View view, int position, float x, float y) {
+            String key = item.id == 1 ? "enabled" : item.id == 2 ? "always" : item.id == 3 ? "random" : item.id == 4 ? "button" : item.id >= 100 && item.id < 100+KEYS.length ? KEYS[item.id-100] : null;
+            if (key == null) return;
+            org.telegram.messenger.VibeGramGhost.set(currentAccount, key, !org.telegram.messenger.VibeGramGhost.get(currentAccount,key));
+            listView.adapter.update(true);
+        }
+        @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) { return false; }
+    }
+
     /** Menu-only editor. Never changes Telegram account data or gift ownership. */
     public static final class LarpToolsActivity extends UniversalFragment {
         private static final String[] FIELDS = {"usernames", "number", "gifts"};
@@ -329,11 +358,19 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             items.add(MenuRow.Factory.of(1, R.drawable.filled_username, TITLES[0], "Lokale Username-Vorschau"));
             items.add(MenuRow.Factory.of(2, R.drawable.msg_calls_regular, TITLES[1], "Lokale +888-Vorschau"));
             items.add(MenuRow.Factory.of(3, R.drawable.msg_input_gift, TITLES[2], "NFT-Link im normalen Gifts-Tab anzeigen"));
+            items.add(MenuRow.Factory.of(4, R.drawable.msg_permissions, "Ghost Mode", "Privatsphäre und Sichtbarkeit"));
             items.add(UItem.asShadow("Nur lokale Vorschau · keine Übertragung oder Änderung offizieller Kontodaten."));
         }
         @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) { return false; }
         @Override protected void onClick(UItem item, View view, int position, float x, float y) {
-            if (getParentActivity() == null || getUserConfig().getClientUserId() == 0 || item.id < 1 || item.id > 3) return;
+            if (getParentActivity() == null || getUserConfig().getClientUserId() == 0) return;
+            if (item.id == 4) {
+                GhostActivity fragment = new GhostActivity();
+                fragment.setCurrentAccount(currentAccount);
+                presentFragment(fragment);
+                return;
+            }
+            if (item.id < 1 || item.id > 3) return;
             edit(item.id - 1);
         }
         private void edit(int index) {
