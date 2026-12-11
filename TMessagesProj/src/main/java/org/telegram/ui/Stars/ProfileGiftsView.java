@@ -112,17 +112,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     private void refreshLocalPinned() {
         java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
-        if (ownLocalProfile() && localPrefs != null) {
-            for (String part : localPrefs.getString(dialogId + "_gifts", "").split("[\\s,;]+")) {
-                if (!part.matches("(?i)(https://)?t\\.me/nft/[a-z0-9_]+-[0-9]+")) continue;
-                String url = "https://t.me/nft/" + part.substring(part.lastIndexOf('/') + 1);
-                if (localPrefs.getBoolean(dialogId + "_giftmeta_pinned_" + url, false)
-                        && !localPrefs.getBoolean(dialogId + "_giftmeta_hidden_" + url, false)) {
-                    urls.add(url);
-                    if (urls.size() >= 6) break;
-                }
-            }
-        }
+        // No local preview orbit: only actual pinned gifts belong in this header.
         if (!requestedLocal.equals(urls)) {
             cancelLocalRequests();
             requestedLocal.addAll(urls);
@@ -509,18 +499,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
         }
 
-        if (ownLocalProfile() && localPrefs != null) {
-            maxCount = Math.max(maxCount, 6);
-            for (String url : requestedLocal) {
-                if (gifts.size() >= maxCount) break;
-                TL_stars.TL_starGiftUnique unique = localPinned.get(url);
-                if (unique == null || giftIds.contains(unique.id)) continue;
-                Gift preview = new Gift(unique);
-                preview.localPreview = unique;
-                gifts.add(preview);
-                giftIds.add(preview.id);
-            }
-        }
+        // Local previews are rendered exclusively in the regular Gifts tab.
 
         boolean changed = false;
         if (gifts.size() != oldGifts.size()) {
