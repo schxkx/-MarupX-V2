@@ -44,7 +44,17 @@ jobs:
           git -c protocol.version=2 submodule update --init --recursive --depth 1 --jobs 4
           status="$(git submodule status --recursive)"
           printf '%s\n' "$status"
-          if [[ -z "$status" ]] || grep -Eq '^[-+U]' <<< "$status"; then
+          # Upstream deliberately skips these two JavaScript conformance test suites.
+          # All other gitlinks must be initialized and match their pinned commits.
+          if [[ -z "$status" ]] || ! awk '
+            /^[+U]/ { print "Unexpected submodule status: " $0; bad=1; next }
+            /^-/ {
+              if (($1 == "-d53ebc8b1931d9f1541e43d59650776e4b766248" && $2 == "TMessagesProj/jni/twidget/nova-safe/tests/test262") ||
+                  ($1 == "-5ef1e5723be95296f36afb0386676fed0205869c" && $2 == "TMessagesProj/jni/twidget/widget-sandbox/packages/ios/Sources/CQuickJS/quickjs/test262")) next
+              print "Unexpected uninitialized submodule: " $0; bad=1
+            }
+            END { exit bad ? 1 : 0 }
+          ' <<< "$status"; then
             echo "::error::Submodule checkout does not match the recorded commits"
             exit 1
           fi
