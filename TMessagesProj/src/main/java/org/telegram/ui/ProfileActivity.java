@@ -13223,7 +13223,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, dp(112)));
             }
             if (VibeGramSpecialsActivity.enabled(own, "music")) {
-                addView(new VibeGramSpecialsActivity.NowPlayingView(getContext(), getThemedColor(Theme.key_windowBackgroundWhiteBlackText)),
+                addView(new VibeGramSpecialsActivity.NowPlayingView(getContext(), getThemedColor(Theme.key_windowBackgroundWhiteBlackText), own),
                         new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             }
             SharedPreferences prefs = vibegramProfilePreviewPrefs();
