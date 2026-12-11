@@ -13520,8 +13520,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     for (String field : new String[]{"premium", "verified", "major", "organization", "gifts", "usernames", "number", "reply", "rules"}) {
                         editor.remove(vibegramPreviewKey(field));
                     }
-                    for (String key : prefs.getAll().keySet()) {
-                        if (key.startsWith(userId + "_giftmeta_")) editor.remove(key);
+                    for (String giftMetaKey : prefs.getAll().keySet()) {
+                        if (giftMetaKey.startsWith(userId + "_giftmeta_")) editor.remove(giftMetaKey);
                     }
                     editor.apply();
                     refreshVibegramProfileRow();
