@@ -18,8 +18,63 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
           persist-credentials: false
+      - name: Calculate submodule cache key
+        id: submodule-key
+        shell: bash
+        run: |
+          set -euo pipefail
+          key="$({ git rev-parse HEAD:.gitmodules; git ls-tree -r HEAD | awk '$1 == "160000"'; } | sha256sum | cut -d' ' -f1)"
+          echo "digest=$key" >> "$GITHUB_OUTPUT"
+      # Cache Git object stores, not checked-out worktrees or generated build files.
+      - name: Restore submodule cache
+        id: submodule-cache
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: .git/modules
+          key: ${{ runner.os }}-vibegram-submodules-v1-${{ steps.submodule-key.outputs.digest }}
+      - name: Checkout pinned submodules
+        shell: bash
+        timeout-minutes: 40
+        run: |
+          set -euo pipefail
+          git submodule sync --recursive
+          git -c protocol.version=2 submodule update --init --recursive --depth 1 --jobs 4
+          status="$(git submodule status --recursive)"
+          printf '%s\n' "$status"
+          if [[ -z "$status" ]] || grep -Eq '^[-+U]' <<< "$status"; then
+            echo "::error::Submodule checkout does not match the recorded commits"
+            exit 1
+          fi
+      - name: Verify submodule cache contains public repository configuration
+        id: submodule-cache-safety
+        if: steps.submodule-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git submodule foreach --quiet --recursive '
+            url=$(git config --local --get remote.origin.url) || exit 1
+            case "$url" in
+              https://github.com/*|https://chromium.googlesource.com/*) ;;
+              *) exit 1 ;;
+            esac
+            if git config --local --get-regexp "^(http\\..*extraheader|credential\\.|url\\..*insteadof|core\\.sshcommand)" >/dev/null 2>&1; then
+              exit 1
+            fi
+          '; then
+            echo "safe=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Submodule cache save skipped: nonstandard repository or credential configuration"
+          fi
+      - name: Save pinned submodule cache
+        if: steps.submodule-cache.outputs.cache-hit != 'true' && steps.submodule-cache-safety.outputs.safe == 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: .git/modules
+          key: ${{ runner.os }}-vibegram-submodules-v1-${{ steps.submodule-key.outputs.digest }}
       - name: Java
         uses: actions/setup-java@v4
         with:
