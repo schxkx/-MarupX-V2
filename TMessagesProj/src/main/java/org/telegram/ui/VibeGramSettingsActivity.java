@@ -361,7 +361,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     /** Menu-only editor. Never changes Telegram account data or gift ownership. */
     public static final class LarpToolsActivity extends UniversalFragment {
         private static final String[] FIELDS = {"usernames", "number", "gifts"};
-        private static final String[] TITLES = {"Fake User", "Fake Nummer", "Add NFT"};
+        private static final String[] TITLES = {"Fake User", "Fake Nummer +888", "Add NFT"};
 
         @Override protected boolean useSimpleActionBar() { return false; }
         @Override protected CharSequence getTitle() { return "VibeGram Tools"; }
@@ -417,6 +417,12 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
                 }
                 android.content.SharedPreferences.Editor e = prefs.edit();
                 if (normalized.isEmpty()) e.remove(key); else e.putString(key, normalized);
+                if (index == 2) {
+                    // Previously hidden local cards must not stay hidden after saving the list in Tools.
+                    for (String savedKey : prefs.getAll().keySet()) {
+                        if (savedKey.startsWith(user + "_gift_hidden_")) e.remove(savedKey);
+                    }
+                }
                 e.apply();
                 android.widget.Toast.makeText(getParentActivity(), "Lokale Vorschau gespeichert", android.widget.Toast.LENGTH_SHORT).show();
             });
