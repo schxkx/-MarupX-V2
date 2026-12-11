@@ -2164,11 +2164,43 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         marker.setPadding(dp(12), dp(12), dp(12), dp(12));
         layout.addView(marker, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
+        final String slug = gift instanceof TL_stars.TL_starGiftUnique ? gift.slug : null;
+        final boolean hasPublicLink = slug != null && slug.matches("[A-Za-z0-9_]+-[0-9]+");
+        final String link = hasPublicLink ? "https://t.me/nft/" + slug : null;
+        final long selfId = UserConfig.getInstance(account).getClientUserId();
+        final android.content.SharedPreferences prefs = context.getSharedPreferences(
+                "vibegram_profile_preview_" + selfId, Context.MODE_PRIVATE);
+        final String hiddenKey = selfId + "_giftmeta_hidden_" + link;
+        final String pinKey = selfId + "_giftmeta_pinned_" + link;
         TopView header = new TopView(context, resourcesProvider, sheet::dismiss,
-                null, null, null, null, null, null, null);
+                anchor -> {
+                    if (!hasPublicLink) return;
+                    ItemOptions options = ItemOptions.makeOptions(sheet.getContainer(), resourcesProvider, anchor);
+                    options.add(R.drawable.msg_link2, "Original-NFT-Link kopieren", () -> AndroidUtilities.addToClipboard(link));
+                    options.add(R.drawable.msg_share, "Original-NFT öffnen", () -> Browser.openUrl(context, link));
+                    boolean saved = false;
+                    for (String part : prefs.getString(selfId + "_gifts", "").split("[\\s,;]+")) {
+                        if (link.equals(part)) { saved = true; break; }
+                    }
+                    if (saved) {
+                        boolean pinned = prefs.getBoolean(pinKey, false);
+                        boolean hidden = prefs.getBoolean(hiddenKey, false);
+                        options.add(pinned ? R.drawable.msg_unpin : R.drawable.msg_pin,
+                                pinned ? "Lokal lösen" : "Lokal anheften", () -> {
+                                    prefs.edit().putBoolean(pinKey, !pinned).apply();
+                                    sheet.dismiss();
+                                });
+                        options.add(hidden ? R.drawable.msg_message : R.drawable.menu_hide_gift,
+                                hidden ? "Lokal wieder anzeigen" : "Lokal verstecken", () -> {
+                                    prefs.edit().putBoolean(hiddenKey, !hidden).apply();
+                                    sheet.dismiss();
+                                });
+                    }
+                    options.show();
+                }, null, null, null, null, null, null);
         layout.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         header.setGift(gift, false, false, false, false, false);
-        header.setShowOptions(false);
+        header.setShowOptions(hasPublicLink);
         String title = gift instanceof TL_stars.TL_starGiftUnique
                 ? gift.title + " #" + LocaleController.formatNumber(gift.num, ',')
                 : "Geschenk";
@@ -2199,6 +2231,10 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             table.addRow(getString(R.string.Gift2Quantity),
                     formatPluralStringComma("Gift2QuantityIssued1", unique.availability_issued)
                     + formatPluralStringComma("Gift2QuantityIssued2", unique.availability_total));
+            if ((unique.flags & 256) != 0 && !TextUtils.isEmpty(unique.value_currency)) {
+                String value = BillingController.getInstance().formatCurrency(unique.value_amount, unique.value_currency);
+                table.addRow(getString(R.string.GiftValue2), "~" + value);
+            }
         }
         layout.addView(table, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 16, 16, 16));
         ButtonWithCounterView close = new ButtonWithCounterView(context, resourcesProvider).setRound();
