@@ -51,7 +51,6 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(ANIMATION,R.drawable.msg_gallery,"Animated Profile Studio",enabled(uid(),"animated")?"Aktiv · lokales Profilpanel":"Animation auswählen"));
         items.add(UItem.asCheck(MUSIC,"Live Music Profile · lokal").setChecked(enabled(uid(),"music")));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(MUSIC_SOURCE,R.drawable.msg_settings_old,"Musikquelle",org.telegram.messenger.VibeGramMusicSources.sourceName(uid())));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(SHOWCASE,R.drawable.msg_openprofile,"Profile Showcase","Vorhandene lokale Collectible-Galerie"));
         items.add(UItem.asHeader("Chat und Medien"));
         items.add(UItem.asCheck(ANALYTICS,"Chat Analytics im Chatmenü").setChecked(enabled(uid(),"analytics")));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(VOICE,R.drawable.msg_calls_regular,"Voice Changer","Eigene PCM-WAV-Datei umwandeln"));
