@@ -13021,7 +13021,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 "Demo collectible number",
                 "Quick reply text (manual)",
                 "Open marked profile preview",
-                "Reset local preview"
+                "Reset local preview",
+                "Demo automation rules"
         };
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
         builder.setTitle("VibeGram · Profile editor");
@@ -13062,12 +13063,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     confirm.setNegativeButton("Cancel", null);
                     confirm.setPositiveButton("Reset", (d, w) -> {
                         SharedPreferences.Editor editor = prefs.edit();
-                        for (String field : new String[]{"premium", "verified", "organization", "gifts", "usernames", "number", "reply"}) {
+                        for (String field : new String[]{"premium", "verified", "organization", "gifts", "usernames", "number", "reply", "rules"}) {
                             editor.remove(vibegramPreviewKey(field));
                         }
                         editor.apply();
                     });
                     showDialog(confirm.create());
+                    break;
+                case 9:
+                    showVibegramRuleMenu();
                     break;
             }
         }));
@@ -13116,6 +13120,205 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             });
         }
         showDialog(builder.create());
+    }
+
+    private static final String[] VIBEGRAM_RULE_TYPES = {
+            "My phrase → demo reply", "My phrase → demo received gift", "Demo incoming phrase → demo sent gift"
+    };
+
+    private org.json.JSONArray vibegramReadRules() {
+        try {
+            return new org.json.JSONArray(vibegramProfilePreviewPrefs().getString(vibegramPreviewKey("rules"), "[]"));
+        } catch (org.json.JSONException e) {
+            return new org.json.JSONArray();
+        }
+    }
+
+    private void showVibegramRuleMenu() {
+        if (getParentActivity() == null) return;
+        org.json.JSONArray rules = vibegramReadRules();
+        java.util.ArrayList<CharSequence> rows = new java.util.ArrayList<>();
+        for (String type : VIBEGRAM_RULE_TYPES) rows.add(type);
+        rows.add("Test phrase in simulation");
+        for (int i = 0; i < rules.length(); i++) {
+            org.json.JSONObject rule = rules.optJSONObject(i);
+            if (rule != null) rows.add("Delete rule " + (i + 1) + ": " + rule.optString("trigger"));
+            else rows.add("Delete invalid rule " + (i + 1));
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle("VibeGram · Demo automation");
+        builder.setMessage("SIMULATION ONLY — no messages, gifts or payments are sent.");
+        builder.setItems(rows.toArray(new CharSequence[0]), (dialog, which) -> AndroidUtilities.runOnUIThread(() -> {
+            if (getParentActivity() == null) return;
+            if (which < 3) {
+                if (rules.length() >= 30) {
+                    android.widget.Toast.makeText(getParentActivity(), "Maximum 30 local rules", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                showVibegramRuleForm(which);
+            } else if (which == 3) {
+                showVibegramRuleTest();
+            } else {
+                int index = which - 4;
+                AlertDialog.Builder confirm = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+                confirm.setTitle("Delete local rule?");
+                confirm.setNegativeButton("Cancel", null);
+                confirm.setPositiveButton("Delete", (d, n) -> {
+                    org.json.JSONArray current = vibegramReadRules();
+                    org.json.JSONArray remaining = new org.json.JSONArray();
+                    for (int i = 0; i < current.length(); i++) {
+                        if (i != index) remaining.put(current.opt(i));
+                    }
+                    vibegramProfilePreviewPrefs().edit().putString(vibegramPreviewKey("rules"), remaining.toString()).apply();
+                });
+                showDialog(confirm.create());
+            }
+        }));
+        builder.setNegativeButton("Close", null);
+        showDialog(builder.create());
+    }
+
+    private EditText vibegramRuleInput(LinearLayout layout, String label, int limit, String initial) {
+        TextView title = new TextView(getParentActivity());
+        title.setText(label);
+        title.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        layout.addView(title);
+        EditText field = new EditText(getParentActivity());
+        field.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        field.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        field.setContentDescription(label);
+        field.setSingleLine(true);
+        field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(limit)});
+        field.setText(initial);
+        layout.addView(field, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        return field;
+    }
+
+    private LinearLayout vibegramRuleLayout() {
+        LinearLayout layout = new LinearLayout(getParentActivity());
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(8), AndroidUtilities.dp(24), AndroidUtilities.dp(8));
+        return layout;
+    }
+
+    private void showVibegramRuleForm(int type) {
+        if (getParentActivity() == null || type < 0 || type >= VIBEGRAM_RULE_TYPES.length) return;
+        if (type == 0) {
+            showVibegramRuleFields(type, "reply");
+            return;
+        }
+        AlertDialog.Builder picker = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        picker.setTitle("Select demo gift");
+        picker.setItems(new CharSequence[]{"NFT reference (t.me/nft/...)", "Regular demo gift (bear, heart, etc.)"},
+                (d, n) -> AndroidUtilities.runOnUIThread(() -> showVibegramRuleFields(type, n == 0 ? "nft" : "regular")));
+        picker.setNegativeButton("Cancel", null);
+        showDialog(picker.create());
+    }
+
+    private void showVibegramRuleFields(int type, String kind) {
+        if (getParentActivity() == null) return;
+        LinearLayout layout = vibegramRuleLayout();
+        EditText trigger = vibegramRuleInput(layout, "Trigger phrase", 160, "");
+        EditText output = vibegramRuleInput(layout, "nft".equals(kind) ? "NFT reference (not ownership)" :
+                ("reply".equals(kind) ? "Demo reply text" : "Demo gift name"), 300, "");
+        EditText delay = vibegramRuleInput(layout, "Delay in seconds (0–3600)", 8, "0.5");
+        delay.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle(VIBEGRAM_RULE_TYPES[type]);
+        builder.setView(layout);
+        builder.setNegativeButton("Cancel", null);
+        builder.setPositiveButton("Save rule", (d, n) -> {
+            String phrase = trigger.getText().toString().trim();
+            String value = output.getText().toString().trim();
+            try {
+                double seconds = Double.parseDouble(delay.getText().toString().trim());
+                if (phrase.isEmpty() || value.isEmpty() || Double.isNaN(seconds) || seconds < 0 || seconds > 3600 ||
+                        ("nft".equals(kind) && !value.matches("(?i)(https://)?t\\.me/nft/[a-z0-9_]+-[0-9]+"))) {
+                    throw new IllegalArgumentException();
+                }
+                org.json.JSONArray rules = vibegramReadRules();
+                if (rules.length() >= 30) throw new IllegalArgumentException();
+                org.json.JSONObject rule = new org.json.JSONObject();
+                rule.put("type", type);
+                rule.put("kind", kind);
+                rule.put("trigger", phrase);
+                rule.put("output", value);
+                rule.put("delay", Math.round(seconds * 1000));
+                rules.put(rule);
+                vibegramProfilePreviewPrefs().edit().putString(vibegramPreviewKey("rules"), rules.toString()).apply();
+                android.widget.Toast.makeText(getParentActivity(), "Local demo rule saved", android.widget.Toast.LENGTH_SHORT).show();
+            } catch (IllegalArgumentException | org.json.JSONException e) {
+                if (getParentActivity() != null) {
+                    android.widget.Toast.makeText(getParentActivity(), "Invalid input. Use a valid phrase, gift reference and delay.", android.widget.Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        showDialog(builder.create());
+    }
+
+    private void showVibegramRuleTest() {
+        if (getParentActivity() == null) return;
+        LinearLayout layout = vibegramRuleLayout();
+        EditText phrase = vibegramRuleInput(layout, "Test phrase", 160, "");
+        android.widget.CheckBox incoming = new android.widget.CheckBox(getParentActivity());
+        incoming.setText("Simulate incoming phrase");
+        incoming.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        layout.addView(incoming);
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle("DEMO · Test chat");
+        builder.setMessage("Only this test screen is affected.");
+        builder.setView(layout);
+        builder.setNegativeButton("Cancel", null);
+        builder.setPositiveButton("Run test", (d, n) -> {
+            String text = phrase.getText().toString().trim();
+            boolean isIncoming = incoming.isChecked();
+            if (!text.isEmpty()) AndroidUtilities.runOnUIThread(() -> renderVibegramRuleTest(text, isIncoming));
+        });
+        showDialog(builder.create());
+    }
+
+    private void renderVibegramRuleTest(String phrase, boolean incoming) {
+        if (getParentActivity() == null) return;
+        LinearLayout layout = vibegramRuleLayout();
+        TextView transcript = new TextView(getParentActivity());
+        transcript.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        transcript.setText("DEMO — NOT A REAL CHAT\n\n" + (incoming ? "Demo incoming: " : "Demo outgoing: ") + phrase);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(getParentActivity());
+        scroll.addView(transcript);
+        layout.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 220));
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle("VibeGram · Simulation");
+        builder.setView(layout);
+        builder.setPositiveButton("Close", null);
+        AlertDialog preview = builder.create();
+        org.json.JSONArray rules = vibegramReadRules();
+        java.util.ArrayList<Runnable> pending = new java.util.ArrayList<>();
+        java.util.ArrayList<Long> delays = new java.util.ArrayList<>();
+        for (int i = 0; i < rules.length(); i++) {
+            org.json.JSONObject rule = rules.optJSONObject(i);
+            if (rule == null) continue;
+            int type = rule.optInt("type", -1);
+            if (type < 0 || type > 2 || incoming != (type == 2) ||
+                    !phrase.equalsIgnoreCase(rule.optString("trigger"))) continue;
+            long wait = Math.max(0, Math.min(3600000, rule.optLong("delay", 0)));
+            String output = rule.optString("output");
+            String label = type == 0 ? "Demo reply" : (type == 1 ? "Demo received gift" : "Demo sent gift");
+            Runnable task = () -> {
+                if (preview.isShowing()) {
+                    transcript.append("\n\n[DEMO] " + label + ": " + output + "\nNo real transaction or message.");
+                }
+            };
+            pending.add(task);
+            delays.add(wait);
+        }
+        if (pending.isEmpty()) transcript.append("\n\nNo matching rule.");
+        else transcript.append("\n\nMatching rules: " + pending.size() + " (waiting for configured delay)");
+        showDialog(preview);
+        android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        preview.setOnDismissListener(d -> {
+            for (Runnable task : pending) handler.removeCallbacks(task);
+        });
+        for (int i = 0; i < pending.size(); i++) handler.postDelayed(pending.get(i), delays.get(i));
     }
 
     private void showVibegramProfilePreview() {
