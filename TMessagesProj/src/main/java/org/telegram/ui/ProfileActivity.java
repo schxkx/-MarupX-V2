@@ -13125,9 +13125,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 "Animated gift gallery"
         };
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
-        builder.setTitle("VibeGram · Profile editor");
-        builder.setMessage("Local simulation only. No official badges, gifts, usernames or numbers are granted.");
-        builder.setItems(options, (dialog, which) -> AndroidUtilities.runOnUIThread(() -> {
+        builder.setTitle("LarpGram Tools");
+        builder.setMessage("Lokale Vorschau · keine offiziellen Abzeichen, Geschenke oder Kontodaten.");
+        int[] icons = {
+                R.drawable.msg_premium_liststar, R.drawable.verified_profile, R.drawable.msg_admins,
+                R.drawable.msg_input_gift, R.drawable.filled_username, R.drawable.msg_calls_regular,
+                R.drawable.msg2_discussion, R.drawable.msg_openprofile, R.drawable.msg_retry,
+                R.drawable.msg_mini_autodelete_timer, R.drawable.msg_link2, R.drawable.filled_rating_crown,
+                R.drawable.msg_gallery
+        };
+        builder.setItems(options, icons, (dialog, which) -> AndroidUtilities.runOnUIThread(() -> {
             if (getParentActivity() == null) {
                 return;
             }
