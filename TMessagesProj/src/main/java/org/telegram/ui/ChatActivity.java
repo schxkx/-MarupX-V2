@@ -1733,6 +1733,203 @@ public class ChatActivity extends BaseFragment implements
     private final static int chat_menu_topic_create = 73;
     private final static int chat_menu_topics_panel = 75;
 
+    // A view-only collectible card: never insert a MessageObject, alter history, or send a gift.
+    private LinearLayout vibegramChatGiftCard;
+    private Runnable vibegramChatGiftTimer;
+    private int vibegramChatGiftRequest;
+    private final static int vibegram_chat_gift_preview = 90702;
+
+    private boolean canShowVibegramChatGift() {
+        return !paused && !inPreviewMode && chatMode == MODE_DEFAULT &&
+                currentUser != null && currentEncryptedChat == null && !isReport() &&
+                contentView != null && getParentActivity() != null;
+    }
+
+    private String vibegramChatGiftUrl(String input) {
+        String value = input == null ? "" : input.trim();
+        if (!value.matches("(?i)(https://)?t\\.me/nft/[a-z0-9_]+-[0-9]+")) return null;
+        return "https://t.me/nft/" + value.substring(value.lastIndexOf('/') + 1);
+    }
+
+    private void closeVibegramChatGift() {
+        if (vibegramChatGiftTimer != null) {
+            AndroidUtilities.cancelRunOnUIThread(vibegramChatGiftTimer);
+            vibegramChatGiftTimer = null;
+        }
+        if (vibegramChatGiftRequest != 0) {
+            ConnectionsManager.getInstance(currentAccount).cancelRequest(vibegramChatGiftRequest, true);
+            vibegramChatGiftRequest = 0;
+        }
+        if (vibegramChatGiftCard != null) {
+            AndroidUtilities.removeFromParent(vibegramChatGiftCard);
+            vibegramChatGiftCard = null;
+        }
+    }
+
+    private void showVibegramChatGiftInput() {
+        if (!canShowVibegramChatGift()) return;
+        EditText link = new EditText(getParentActivity());
+        link.setSingleLine(true);
+        link.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        link.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        link.setHint("https://t.me/nft/Name-123");
+        link.setContentDescription("Collectible link");
+        link.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        LinearLayout form = new LinearLayout(getParentActivity());
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), dp(8), dp(20), dp(8));
+        form.addView(link, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), getResourceProvider());
+        builder.setTitle("VibeGram · Collectible preview");
+        builder.setMessage("Show a local card over this chat. No transfer or message is created.");
+        builder.setView(form);
+        builder.setNegativeButton("Cancel", null);
+        builder.setPositiveButton("Preview", (d, n) -> {
+            String url = vibegramChatGiftUrl(link.getText().toString());
+            if (!canShowVibegramChatGift()) return;
+            if (url == null) {
+                android.widget.Toast.makeText(getParentActivity(), "Invalid collectible link", android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            AndroidUtilities.runOnUIThread(() -> showVibegramChatGiftCard(url));
+        });
+        showDialog(builder.create());
+    }
+
+    private TextView vibegramChatGiftText(Context context, String value, int size) {
+        TextView text = new TextView(context);
+        text.setText(value);
+        text.setTextColor(0xFFFFFFFF);
+        text.setTextSize(size);
+        text.setGravity(Gravity.CENTER);
+        text.setBackgroundColor(0xCC202124);
+        text.setPadding(dp(6), dp(4), dp(6), dp(4));
+        return text;
+    }
+
+    private void showVibegramChatGiftCard(String url) {
+        if (!canShowVibegramChatGift() || vibegramChatGiftUrl(url) == null) return;
+        closeVibegramChatGift();
+        Context context = getParentActivity();
+        LinearLayout card = new LinearLayout(context);
+        vibegramChatGiftCard = card;
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(10), dp(10), dp(10), dp(10));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xFF24262C);
+        bg.setCornerRadius(dp(18));
+        card.setBackground(bg);
+        card.setElevation(dp(8));
+        card.setClickable(true);
+        TextView tag = vibegramChatGiftText(context, "n.i.c.h.t", 12);
+        tag.setGravity(Gravity.RIGHT);
+        card.addView(tag);
+        TextView notice = vibegramChatGiftText(context, "LOCAL PREVIEW · NO TRANSFER", 13);
+        notice.setTypeface(AndroidUtilities.bold());
+        card.addView(notice);
+        org.telegram.ui.Components.BackupImageView model = new org.telegram.ui.Components.BackupImageView(context);
+        model.setAspectFit(true);
+        model.getImageReceiver().setCurrentAccount(currentAccount);
+        card.addView(model, LayoutHelper.createLinear(112, 112, Gravity.CENTER, 0, 4, 0, 4));
+        TextView title = vibegramChatGiftText(context, "Loading collectible…", 16);
+        card.addView(title);
+        TextView details = vibegramChatGiftText(context, "", 12);
+        card.addView(details);
+        org.telegram.ui.Components.BackupImageView symbol = new org.telegram.ui.Components.BackupImageView(context);
+        symbol.setAspectFit(true);
+        symbol.getImageReceiver().setCurrentAccount(currentAccount);
+        symbol.setVisibility(View.GONE);
+        card.addView(symbol, LayoutHelper.createLinear(28, 28, Gravity.CENTER, 0, 2, 0, 2));
+        LinearLayout actions = new LinearLayout(context);
+        android.widget.Button open = new android.widget.Button(context);
+        open.setText("View NFT");
+        actions.addView(open, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        android.widget.Button close = new android.widget.Button(context);
+        close.setText("Close");
+        actions.addView(close, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        card.addView(actions);
+        close.setOnClickListener(v -> closeVibegramChatGift());
+        open.setOnClickListener(v -> {
+            closeVibegramChatGift();
+            if (getParentActivity() != null) Browser.openUrl(getParentActivity(), url);
+        });
+        contentView.addView(card, LayoutHelper.createFrame(248, LayoutHelper.WRAP_CONTENT,
+                Gravity.RIGHT | Gravity.TOP, 8, 24, 12, 0));
+        org.telegram.tgnet.tl.TL_stars.getUniqueStarGift request = new org.telegram.tgnet.tl.TL_stars.getUniqueStarGift();
+        request.slug = url.substring(url.lastIndexOf('/') + 1);
+        vibegramChatGiftRequest = ConnectionsManager.getInstance(currentAccount).sendRequest(request, (response, error) ->
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (vibegramChatGiftCard != card || !canShowVibegramChatGift()) return;
+                    vibegramChatGiftRequest = 0;
+                    if (error != null || !(response instanceof org.telegram.tgnet.tl.TL_stars.TL_payments_uniqueStarGift)) {
+                        title.setText("Collectible unavailable");
+                        model.setVisibility(View.GONE);
+                        return;
+                    }
+                    org.telegram.tgnet.tl.TL_stars.StarGift gift =
+                            ((org.telegram.tgnet.tl.TL_stars.TL_payments_uniqueStarGift) response).gift;
+                    if (!(gift instanceof org.telegram.tgnet.tl.TL_stars.TL_starGiftUnique)) {
+                        title.setText("Collectible unavailable");
+                        model.setVisibility(View.GONE);
+                        return;
+                    }
+                    title.setText(gift.title + " #" + gift.num);
+                    org.telegram.ui.Stars.StarsIntroActivity.setGiftImage(model.getImageReceiver(), gift, 160);
+                    StringBuilder attributes = new StringBuilder();
+                    for (org.telegram.tgnet.tl.TL_stars.StarGiftAttribute attr : gift.attributes) {
+                        if (attr instanceof org.telegram.tgnet.tl.TL_stars.starGiftAttributeModel) {
+                            attributes.append("\nModel: ").append(attr.name);
+                        } else if (attr instanceof org.telegram.tgnet.tl.TL_stars.starGiftAttributeBackdrop) {
+                            org.telegram.tgnet.tl.TL_stars.starGiftAttributeBackdrop backdrop =
+                                    (org.telegram.tgnet.tl.TL_stars.starGiftAttributeBackdrop) attr;
+                            attributes.append("\nBackground: ").append(attr.name);
+                            android.graphics.drawable.GradientDrawable gradient =
+                                    new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                                            new int[]{backdrop.center_color | 0xFF000000, backdrop.edge_color | 0xFF000000});
+                            gradient.setCornerRadius(dp(18));
+                            card.setBackground(gradient);
+                        } else if (attr instanceof org.telegram.tgnet.tl.TL_stars.starGiftAttributePattern) {
+                            attributes.append("\nSymbol: ").append(attr.name);
+                            org.telegram.tgnet.tl.TL_stars.starGiftAttributePattern pattern =
+                                    (org.telegram.tgnet.tl.TL_stars.starGiftAttributePattern) attr;
+                            if (pattern.document != null) {
+                                symbol.setVisibility(View.VISIBLE);
+                                org.telegram.ui.Stars.StarsIntroActivity.setGiftImage(symbol.getImageReceiver(), pattern.document, 64);
+                            }
+                        }
+                    }
+                    details.setText(attributes.toString().trim());
+                }));
+    }
+
+    private void maybeShowVibegramChatGiftRule(CharSequence message, int scheduleDate) {
+        if (!canShowVibegramChatGift() || scheduleDate != 0 || message == null) return;
+        String phrase = message.toString().trim();
+        if (phrase.isEmpty()) return;
+        SharedPreferences prefs = getParentActivity().getSharedPreferences(
+                "vibegram_profile_preview_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE);
+        try {
+            org.json.JSONArray rules = new org.json.JSONArray(prefs.getString(currentUser.id + "_rules", "[]"));
+            for (int i = 0; i < Math.min(rules.length(), 30); i++) {
+                org.json.JSONObject rule = rules.optJSONObject(i);
+                if (rule == null || rule.optInt("type", -1) != 1 || !"nft".equals(rule.optString("kind")) ||
+                        !phrase.equalsIgnoreCase(rule.optString("trigger"))) continue;
+                String url = vibegramChatGiftUrl(rule.optString("output"));
+                if (url == null) continue;
+                long delay = Math.max(0, Math.min(3600000, rule.optLong("delay", 0)));
+                closeVibegramChatGift();
+                vibegramChatGiftTimer = () -> {
+                    vibegramChatGiftTimer = null;
+                    if (canShowVibegramChatGift()) showVibegramChatGiftCard(url);
+                };
+                AndroidUtilities.runOnUIThread(vibegramChatGiftTimer, delay);
+                break;
+            }
+        } catch (org.json.JSONException | ClassCastException ignored) {
+            // Invalid local configuration must not interfere with sending a real message.
+        }
+    }
+
     private final static int id_chat_compose_panel = 1000;
 
     RecyclerListView.OnItemLongClickListenerExtended onItemLongClickListener = new RecyclerListView.OnItemLongClickListenerExtended() {
@@ -2065,6 +2262,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void onMessageSend(CharSequence message, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars) {
+            if (payStars == 0) maybeShowVibegramChatGiftRule(message, scheduleDate);
             if (chatListItemAnimator != null) {
                 chatActivityEnterViewAnimateFromTop = chatActivityEnterView.getBackgroundTop();
                 if (chatActivityEnterViewAnimateFromTop != 0) {
@@ -3409,6 +3607,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        closeVibegramChatGift();
         AndroidUtilities.cancelRunOnUIThread(addToChatsOfferEnd); // [NEWS-ADD-CHATS]
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         TranscribeButton.stopLocal(dialog_id); // [DICTATION] on-device transcriptions of this chat's voice messages
@@ -3808,6 +4007,10 @@ public class ChatActivity extends BaseFragment implements
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(final int id) {
+                if (id == vibegram_chat_gift_preview) {
+                    showVibegramChatGiftInput();
+                    return;
+                }
                 // the chat's menu is also opened from the sidebar: what it does is in the chat
                 if (id != chat_menu_options && id != chat_menu_topics_panel && id != -1 && topicsPanel != null && topicsPanel.isOpen()) {
                     topicsPanel.close();
@@ -4386,6 +4589,9 @@ public class ChatActivity extends BaseFragment implements
             otherIcon.addView(headerItem.getIconView());
             headerItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
 
+            if (chatMode == MODE_DEFAULT && currentUser != null && currentEncryptedChat == null && !inPreviewMode) {
+                headerItem.lazilyAddSubItem(vibegram_chat_gift_preview, R.drawable.msg_gift_premium, "VibeGram · Collectible preview");
+            }
             if (currentUser != null && currentUser.self && chatMode != MODE_SAVED) {
                 savedChatsItem = headerItem.lazilyAddSubItem(view_as_topics, R.drawable.msg_topics, LocaleController.getString(R.string.SavedViewAsChats));
                 savedChatsGap = headerItem.lazilyAddColoredGap();
@@ -31570,6 +31776,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onPause() {
+        closeVibegramChatGift();
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         org.telegram.messenger.FeedReports.pendingLink.left(); // a link cancelled here sends nothing later
         super.onPause();
