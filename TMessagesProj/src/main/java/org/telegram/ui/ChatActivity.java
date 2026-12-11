@@ -4013,6 +4013,7 @@ public class ChatActivity extends BaseFragment implements
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(final int id) {
+                if (id == 27106) { showVibegramAnalytics(); return; }
                 if (id == 27101) { showVibegramChatNote(); return; }
                 if (id == 27102) { if (!isSecretChat() && !isThreadChat()) jumpToDate(1); return; }
                 if (id == vibegram_chat_gift_preview) {
@@ -4598,6 +4599,7 @@ public class ChatActivity extends BaseFragment implements
             headerItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
 
             if (chatMode == MODE_DEFAULT && !inPreviewMode && currentEncryptedChat == null) {
+                if (VibeGramSpecialsActivity.enabled(getUserConfig().getClientUserId(), "analytics")) headerItem.lazilyAddSubItem(27106, R.drawable.msg_search, "Chat Analytics");
                 if (org.telegram.messenger.VibeGramAdvanced.enabled("notes")) headerItem.lazilyAddSubItem(27101, R.drawable.msg_edit, "Chatnotiz");
                 if (org.telegram.messenger.VibeGramAdvanced.enabled("first") && !isThreadChat()) headerItem.lazilyAddSubItem(27102, R.drawable.msg_search, "Zur ältesten Nachricht");
             }
@@ -13351,6 +13353,21 @@ public class ChatActivity extends BaseFragment implements
             }
         }
         return groupedMessages;
+    }
+
+    private void showVibegramAnalytics() {
+        if (getParentActivity() == null || isSecretChat() || chatMode != MODE_DEFAULT) return;
+        int incoming = 0, outgoing = 0, textCount = 0, media = 0;
+        int first = Integer.MAX_VALUE, last = 0;
+        java.util.HashSet<Integer> seen = new java.util.HashSet<>();
+        for (MessageObject m : messages) {
+            if (m == null || m.messageOwner == null || m.getId() <= 0 || m.getDialogId() != dialog_id
+                    || m.isDateObject || m.isSponsored() || m.isEphemeral() || !seen.add(m.getId())) continue;
+            if (m.isOutOwner()) outgoing++; else incoming++;
+            if (m.type == MessageObject.TYPE_TEXT) textCount++; else media++;
+            if (m.messageOwner.date > 0) { first = Math.min(first, m.messageOwner.date); last = Math.max(last, m.messageOwner.date); }
+        }
+        VibeGramSpecialsActivity.showAnalytics(this, incoming, outgoing, textCount, media, first, last);
     }
 
     private void showVibegramChatNote() {
