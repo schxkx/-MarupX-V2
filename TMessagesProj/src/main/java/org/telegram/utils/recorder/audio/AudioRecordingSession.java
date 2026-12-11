@@ -171,6 +171,8 @@ public final class AudioRecordingSession {
         private long minimumDurationMs = DEFAULT_MINIMUM_DURATION_MS;
         private long maximumDurationMs;
         private NoiseSuppression noiseSuppression = NoiseSuppression.DISABLED;
+        private int vibegramVoiceEffect;
+        public @NonNull Builder setVibegramVoiceEffect(int value) { vibegramVoiceEffect = Math.max(0, Math.min(3, value)); return this; }
         private boolean previewPlaybackEnabled = true;
         private Listener listener;
         private OutputListener outputListener;
@@ -416,6 +418,7 @@ public final class AudioRecordingSession {
     private final long minimumDurationMs;
     private final long maximumDurationMs;
     private final NoiseSuppression noiseSuppression;
+    private final int vibegramVoiceEffect;
     private final boolean previewPlaybackEnabled;
     private final Listener listener;
     private final OutputListener outputListener;
@@ -481,6 +484,7 @@ public final class AudioRecordingSession {
         minimumDurationMs = builder.minimumDurationMs;
         maximumDurationMs = builder.maximumDurationMs;
         noiseSuppression = builder.noiseSuppression;
+        vibegramVoiceEffect = builder.vibegramVoiceEffect;
         previewPlaybackEnabled = builder.previewPlaybackEnabled;
         listener = builder.listener;
         outputListener = builder.outputListener;
@@ -731,6 +735,7 @@ public final class AudioRecordingSession {
                 prefixStartMs,
                 prefixEndMs,
                 noiseSuppression,
+                vibegramVoiceEffect,
                 diagnostics,
                 new AudioCapture.Callback() {
                     @Override
