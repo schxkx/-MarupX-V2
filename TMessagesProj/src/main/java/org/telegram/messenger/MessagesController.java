@@ -4379,6 +4379,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void cleanup() {
+        Utilities.stageQueue.postRunnable(vibegramDeferredReads::clear);
         getContactsController().cleanup();
         MediaController.getInstance().cleanup();
         getNotificationsController().cleanup();
@@ -8644,11 +8645,12 @@ public class MessagesController extends BaseController implements NotificationCe
         long currentTime = System.currentTimeMillis();
 
         checkDeletingTask(false);
+        if (!VibeGramGhost.hidden(currentAccount, "read")) vibegramDeferredReads.clear();
         checkReadTasks();
         SimBindController.getInstance(currentAccount).onTimerTick();
 
         if (getUserConfig().isClientActivated()) {
-            if (!ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
+            if (!ignoreSetOnline && VibeGramGhost.appearOnline(currentAccount, getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue)) {
                 if (ApplicationLoader.mainInterfacePausedStageQueueTime != 0 && Math.abs(ApplicationLoader.mainInterfacePausedStageQueueTime - System.currentTimeMillis()) > 1000) {
                     if (statusSettingState != 1 && (lastStatusUpdateTime == 0 || Math.abs(System.currentTimeMillis() - lastStatusUpdateTime) >= 55000 || offlineSent)) {
                         statusSettingState = 1;
@@ -9522,6 +9524,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
             return false;
         }
+        if (VibeGramGhost.hideAction(currentAccount, action)) return false;
         final long selfId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
         if (dialogId == selfId) {
             return false;
@@ -12724,7 +12727,39 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    // Access only on stage queue.
+    private final java.util.HashMap<Long, ReadTask> vibegramDeferredReads = new java.util.HashMap<>();
+
+    public void vibegramOnConfirmedSend(long did, boolean reply, boolean scheduled) {
+        if (scheduled || did <= 0 || DialogObject.isEncryptedDialog(did) || !VibeGramGhost.releaseOnSend(currentAccount, reply)) return;
+        Utilities.stageQueue.postRunnable(() -> {
+            if (!VibeGramGhost.releaseOnSend(currentAccount, reply)) return;
+            ReadTask task = vibegramDeferredReads.remove(did);
+            ReadTask queued = readTasksMap.get(did);
+            if (queued != null && queued.replyId == 0 && queued.monoForumPeerId == 0) {
+                readTasksMap.remove(did);
+                readTasks.remove(queued);
+                if (task == null || queued.maxId > task.maxId) task = queued;
+            }
+            if (task != null) completeReadTask(task, true);
+        });
+    }
+
     private void completeReadTask(ReadTask task) {
+        completeReadTask(task, false);
+    }
+
+    private void completeReadTask(ReadTask task, boolean allowGhostRead) {
+        if (!allowGhostRead && !DialogObject.isEncryptedDialog(task.dialogId) && VibeGramGhost.hidden(currentAccount, "read")) {
+            if (task.dialogId > 0 && task.replyId == 0 && task.monoForumPeerId == 0) {
+                ReadTask old = vibegramDeferredReads.get(task.dialogId);
+                if (old == null || old.maxId < task.maxId) {
+                    if (vibegramDeferredReads.size() >= 512 && old == null) vibegramDeferredReads.clear();
+                    vibegramDeferredReads.put(task.dialogId, task);
+                }
+            }
+            return;
+        }
         if (task.replyId != 0 && task.monoForumPeerId == 0) {
             TLRPC.TL_messages_readDiscussion req = new TLRPC.TL_messages_readDiscussion();
             req.msg_id = (int) task.replyId;
@@ -12827,6 +12862,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMentionsAsRead(long dialogId, long topicId) {
+        if (VibeGramGhost.hidden(currentAccount, "read")) return;
         if (DialogObject.isEncryptedDialog(dialogId) || dialogId == getUserConfig().getClientUserId()) {
             return;
         }
