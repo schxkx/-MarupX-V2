@@ -59,7 +59,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asHeader("Erweiterungen"));
         items.add(MenuRow.Factory.of(PLUGINS, R.drawable.msg_permissions, "Plugins", "Lokale Plugins und Berechtigungen"));
-        items.add(MenuRow.Factory.of(LARP_TOOLS, R.drawable.msg2_folder, "VibeGram Tools", "Profil, NFT und Automatisierung"));
+        items.add(MenuRow.Factory.of(LARP_TOOLS, R.drawable.msg2_folder, "VibeGram Tools", "Fake User, Fake Nummer, Add NFT"));
         items.add(MenuRow.Factory.of(TEXT_AUDIO, R.drawable.msg_calls_regular, "Text zu Audio", "Text vorlesen und als Audiodatei teilen"));
         items.add(MenuRow.Factory.of(ADVANCED, R.drawable.msg_permissions, "Advanced Features", "Chat, Medien und Übertragungen"));
         items.add(MenuRow.Factory.of(SPECIALS, R.drawable.msg_gallery, "VibeGram Specials", "Profil, Musik, Medien und Themes"));
@@ -311,21 +311,10 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) { return false; }
     }
 
+    /** Menu-only editor. Never changes Telegram account data or gift ownership. */
     public static final class LarpToolsActivity extends UniversalFragment {
-        private static final int OWN = 1, CONTACT = 2, ACTION_BASE = 100;
-        private static final int[] ACTIONS = {0, 1, 11, 2, 3, 12, 4, 5, 6, 9, 10, 7, 8};
-        private static final String[] LABELS = {
-                "Premium-Vorschau", "Verifizierungsvorschau", "Major-Abzeichen (Vorschau)", "Organisationsabzeichen (Vorschau)",
-                "NFT-Geschenke und Links", "Animierte NFT-Galerie", "NFT-Benutzernamen (Vorschau)",
-                "Sammlernummer +888 (Vorschau)", "Manuelle Schnellantworten", "Simulationsregeln",
-                "Original-NFT öffnen", "Profilvorschau anzeigen", "Lokale Vorschau zurücksetzen"
-        };
-        private static final int[] ICONS = {
-                R.drawable.msg_premium_liststar, R.drawable.verified_profile, R.drawable.filled_rating_crown, R.drawable.msg_admins,
-                R.drawable.msg_input_gift, R.drawable.msg_gallery, R.drawable.filled_username,
-                R.drawable.msg_calls_regular, R.drawable.msg2_discussion, R.drawable.msg_mini_autodelete_timer,
-                R.drawable.msg_link2, R.drawable.msg_openprofile, R.drawable.msg_retry
-        };
+        private static final String[] FIELDS = {"usernames", "number", "gifts"};
+        private static final String[] TITLES = {"Fake User", "Fake Nummer", "Add NFT"};
 
         @Override protected boolean useSimpleActionBar() { return false; }
         @Override protected CharSequence getTitle() { return "VibeGram Tools"; }
@@ -337,69 +326,75 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             return view;
         }
         @Override protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-            items.add(UItem.asHeader("Profil auswählen"));
-            items.add(MenuRow.Factory.of(OWN, R.drawable.msg_openprofile, "Eigenes Profil bearbeiten", null));
-            items.add(MenuRow.Factory.of(CONTACT, R.drawable.msg_addcontact, "Anderes Profil auswählen", null));
-            items.add(UItem.asShadow("Lokale Vorschau · keine offiziellen Kontodaten oder Transaktionen."));
-            items.add(UItem.asHeader("Profil und Abzeichen"));
-            addAction(items, 0);
-            addAction(items, 1);
-            addAction(items, 2);
-            addAction(items, 3);
-            addAction(items, 6);
-            addAction(items, 7);
-            items.add(UItem.asShadow(null));
-            items.add(UItem.asHeader("NFT und Geschenke"));
-            addAction(items, 4);
-            addAction(items, 5);
-            addAction(items, 10);
-            items.add(UItem.asShadow(null));
-            items.add(UItem.asHeader("Automatisierung"));
-            addAction(items, 8);
-            addAction(items, 9);
-            items.add(UItem.asShadow(null));
-            items.add(UItem.asHeader("Vorschau und Verwaltung"));
-            addAction(items, 11);
-            addAction(items, 12);
-            items.add(UItem.asShadow("Änderungen werden lokal pro Konto und Profil gespeichert."));
+            items.add(MenuRow.Factory.of(1, R.drawable.filled_username, TITLES[0], "Lokale Username-Vorschau"));
+            items.add(MenuRow.Factory.of(2, R.drawable.msg_calls_regular, TITLES[1], "Lokale +888-Vorschau"));
+            items.add(MenuRow.Factory.of(3, R.drawable.msg_input_gift, TITLES[2], "NFT-Link im normalen Gifts-Tab anzeigen"));
+            items.add(UItem.asShadow("Nur lokale Vorschau · keine Übertragung oder Änderung offizieller Kontodaten."));
         }
-        private void addAction(ArrayList<UItem> items, int index) {
-            items.add(MenuRow.Factory.of(ACTION_BASE + index, ICONS[index], LABELS[index], null));
-        }
-        private ProfileActivity profile(long userId, int action) {
-            Bundle args = new Bundle();
-            args.putLong("user_id", userId);
-            args.putBoolean("my_profile", userId == getUserConfig().getClientUserId());
-            args.putInt("vibegram_tools_action", action);
-            ProfileActivity fragment = new ProfileActivity(args);
-            fragment.setCurrentAccount(currentAccount);
-            return fragment;
-        }
+        @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) { return false; }
         @Override protected void onClick(UItem item, View view, int position, float x, float y) {
-            long ownId = getUserConfig().getClientUserId();
-            if (item.id == OWN) {
-                if (ownId != 0) presentFragment(profile(ownId, -1));
-            } else if (item.id == CONTACT) {
-                Bundle args = new Bundle();
-                args.putBoolean("onlyUsers", true);
-                args.putBoolean("returnAsResult", true);
-                args.putBoolean("needFinishFragment", false);
-                args.putBoolean("resetDelegate", true);
-                args.putBoolean("allowUsernameSearch", true);
-                ContactsActivity picker = new ContactsActivity(args);
-                picker.setCurrentAccount(currentAccount);
-                picker.setDelegate((user, param, activity) -> {
-                    if (user != null && user.id != 0) activity.presentFragment(profile(user.id, -1), true);
-                });
-                presentFragment(picker);
-            } else {
-                int index = item.id - ACTION_BASE;
-                if (ownId != 0 && index >= 0 && index < ACTIONS.length)
-                    presentFragment(profile(ownId, ACTIONS[index]));
-            }
+            if (getParentActivity() == null || getUserConfig().getClientUserId() == 0 || item.id < 1 || item.id > 3) return;
+            edit(item.id - 1);
         }
-        @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
-            return false;
+        private void edit(int index) {
+            final long user = getUserConfig().getClientUserId();
+            if (getParentActivity() == null || user == 0) return;
+            final android.content.SharedPreferences prefs = getParentActivity().getSharedPreferences(
+                    "vibegram_profile_preview_" + user, Context.MODE_PRIVATE);
+            final String key = user + "_" + FIELDS[index];
+            final android.widget.EditText input = new android.widget.EditText(getParentActivity());
+            input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+            input.setSingleLine(index != 2);
+            if (index == 2) input.setMaxLines(5);
+            input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(index == 0 ? 120 : index == 1 ? 40 : 1200)});
+            input.setHint(index == 0 ? "@username" : index == 1 ? "+888 0000 0000" : "https://t.me/nft/Name-123");
+            input.setText(prefs.getString(key, ""));
+            input.setSelection(input.length());
+            LinearLayout container = new LinearLayout(getParentActivity());
+            container.setOrientation(LinearLayout.VERTICAL);
+            container.setPadding(dp(24), dp(8), dp(24), dp(8));
+            container.addView(input, new LinearLayout.LayoutParams(-1, -2));
+            org.telegram.ui.ActionBar.AlertDialog.Builder builder = new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
+            builder.setTitle(TITLES[index]);
+            builder.setMessage(index == 2 ? "Bis zu 10 NFT-Links, jeweils durch Leerzeichen oder Zeilenumbruch getrennt. Nur lokale Karten; echte Gifts bleiben unverändert." : "Nur lokale Vorschau. Leer lassen, um die Vorschau zu entfernen.");
+            builder.setView(container);
+            builder.setNegativeButton("Abbrechen", null);
+            builder.setPositiveButton("Speichern", (d, w) -> {
+                if (getParentActivity() == null || getUserConfig().getClientUserId() != user) return;
+                String value = input.getText().toString().trim();
+                String normalized = normalize(index, value);
+                if (normalized == null) {
+                    android.widget.Toast.makeText(getParentActivity(), index == 0 ? "4–32 Zeichen pro Username: Buchstaben, Zahlen, Unterstriche" : index == 1 ? "Format: +888 0000 0000" : "Gültige t.me/nft/Name-123 Links (max. 10)", android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                android.content.SharedPreferences.Editor e = prefs.edit();
+                if (normalized.isEmpty()) e.remove(key); else e.putString(key, normalized);
+                e.apply();
+                android.widget.Toast.makeText(getParentActivity(), "Lokale Vorschau gespeichert", android.widget.Toast.LENGTH_SHORT).show();
+            });
+            showDialog(builder.create());
+        }
+        private static String normalize(int index, String value) {
+            if (value.isEmpty()) return "";
+            if (index == 1) {
+                String digits = value.replaceAll("[\\s()+-]", "");
+                if (!digits.matches("888[0-9]{8}")) return null;
+                return "+888 " + digits.substring(3, 7) + " " + digits.substring(7);
+            }
+            java.util.LinkedHashMap<String, String> values = new java.util.LinkedHashMap<>();
+            for (String part : value.split("[\\s,;]+")) {
+                if (index == 0) {
+                    String name = part.replaceFirst("^@", "");
+                    if (!name.matches("[A-Za-z0-9_]{4,32}")) return null;
+                    values.put(name.toLowerCase(java.util.Locale.ROOT), "@" + name);
+                } else {
+                    if (!part.matches("(?i)(https://)?t\\.me/nft/[a-z0-9_]+-[0-9]+")) return null;
+                    String slug = part.substring(part.lastIndexOf('/') + 1);
+                    values.put(slug.toLowerCase(java.util.Locale.ROOT), "https://t.me/nft/" + slug);
+                    if (values.size() > 10) return null;
+                }
+            }
+            return TextUtils.join(index == 0 ? ", " : "\n", values.values());
         }
     }
 
