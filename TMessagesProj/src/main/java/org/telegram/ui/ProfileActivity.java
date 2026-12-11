@@ -13207,6 +13207,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             addView(edit, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             edit.setOnClickListener(v -> showVibegramProfileEditor());
             if (!vibegramIsOwnProfile() || getParentActivity() == null) return;
+            final long own = getUserConfig().getClientUserId();
+            if (VibeGramSpecialsActivity.enabled(own, "animated")) {
+                addView(new VibeGramSpecialsActivity.OrbitView(getContext(), VibeGramSpecialsActivity.style(own)),
+                        new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, dp(112)));
+            }
+            if (VibeGramSpecialsActivity.enabled(own, "music")) {
+                addView(new VibeGramSpecialsActivity.NowPlayingView(getContext(), getThemedColor(Theme.key_windowBackgroundWhiteBlackText)),
+                        new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            }
             SharedPreferences prefs = vibegramProfilePreviewPrefs();
             if (prefs.getBoolean(vibegramPreviewKey("premium"), false))
                 badge("Premium", R.drawable.msg_premium_liststar);
