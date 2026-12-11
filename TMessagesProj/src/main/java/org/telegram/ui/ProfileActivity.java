@@ -621,6 +621,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
+    private static final int vibegram_profile_preview = 90701;
 
     private Rect rect = new Rect();
 
@@ -2986,6 +2987,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             public void onItemClick(final int id) {
                 if (getParentActivity() == null) {
+                    return;
+                }
+                if (id == vibegram_profile_preview) {
+                    showVibegramProfileEditor();
                     return;
                 }
                 if (id == -1) {
@@ -12991,6 +12996,155 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return color;
     }
 
+    // Local demo data is isolated from Telegram's peer objects, cache and network.
+    private SharedPreferences vibegramProfilePreviewPrefs() {
+        return getParentActivity().getSharedPreferences(
+                "vibegram_profile_preview_" + getUserConfig().getClientUserId(),
+                Context.MODE_PRIVATE);
+    }
+
+    private String vibegramPreviewKey(String field) {
+        return userId + "_" + field;
+    }
+
+    private void showVibegramProfileEditor() {
+        if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null) {
+            return;
+        }
+        SharedPreferences prefs = vibegramProfilePreviewPrefs();
+        String[] options = {
+                "Premium badge: " + (prefs.getBoolean(vibegramPreviewKey("premium"), false) ? "On" : "Off"),
+                "Verification badge: " + (prefs.getBoolean(vibegramPreviewKey("verified"), false) ? "On" : "Off"),
+                "Organization badge",
+                "Demo profile gifts",
+                "Demo usernames",
+                "Demo collectible number",
+                "Quick reply text (manual)",
+                "Open marked profile preview",
+                "Reset local preview"
+        };
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle("VibeGram · Profile editor");
+        builder.setMessage("Local simulation only. No official badges, gifts, usernames or numbers are granted.");
+        builder.setItems(options, (dialog, which) -> AndroidUtilities.runOnUIThread(() -> {
+            if (getParentActivity() == null) {
+                return;
+            }
+            switch (which) {
+                case 0:
+                case 1:
+                    String key = vibegramPreviewKey(which == 0 ? "premium" : "verified");
+                    prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
+                    showVibegramProfileEditor();
+                    break;
+                case 2:
+                    editVibegramPreviewField("organization", "Demo organization", 80);
+                    break;
+                case 3:
+                    editVibegramPreviewField("gifts", "Demo gift names", 160);
+                    break;
+                case 4:
+                    editVibegramPreviewField("usernames", "Demo usernames", 120);
+                    break;
+                case 5:
+                    editVibegramPreviewField("number", "Demo collectible number", 40);
+                    break;
+                case 6:
+                    editVibegramPreviewField("reply", "Manual quick reply", 500);
+                    break;
+                case 7:
+                    showVibegramProfilePreview();
+                    break;
+                case 8:
+                    AlertDialog.Builder confirm = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+                    confirm.setTitle("Reset local preview?");
+                    confirm.setMessage("Only the VibeGram preview and quick reply for this profile will be cleared.");
+                    confirm.setNegativeButton("Cancel", null);
+                    confirm.setPositiveButton("Reset", (d, w) -> {
+                        SharedPreferences.Editor editor = prefs.edit();
+                        for (String field : new String[]{"premium", "verified", "organization", "gifts", "usernames", "number", "reply"}) {
+                            editor.remove(vibegramPreviewKey(field));
+                        }
+                        editor.apply();
+                    });
+                    showDialog(confirm.create());
+                    break;
+            }
+        }));
+        builder.setNegativeButton("Close", null);
+        showDialog(builder.create());
+    }
+
+    private void editVibegramPreviewField(String field, String title, int maxLength) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        SharedPreferences prefs = vibegramProfilePreviewPrefs();
+        String key = vibegramPreviewKey(field);
+        EditText input = new EditText(getParentActivity());
+        input.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        input.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        input.setSingleLine(!"reply".equals(field));
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(maxLength)});
+        input.setHint(title);
+        input.setContentDescription(title);
+        input.setText(prefs.getString(key, ""));
+        input.setSelection(input.length());
+        LinearLayout container = new LinearLayout(getParentActivity());
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(8), AndroidUtilities.dp(24), AndroidUtilities.dp(8));
+        container.addView(input, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle(title);
+        builder.setMessage("reply".equals(field) ? "Saved locally. Copy to use manually; no automatic sending." : "Local demo only. Leave empty to remove.");
+        builder.setView(container);
+        builder.setNegativeButton("Cancel", null);
+        builder.setPositiveButton("Save", (dialog, which) -> {
+            String value = input.getText().toString().trim();
+            if (value.isEmpty()) {
+                prefs.edit().remove(key).apply();
+            } else {
+                prefs.edit().putString(key, value).apply();
+            }
+        });
+        if ("reply".equals(field)) {
+            builder.setNeutralButton("Copy", (dialog, which) -> {
+                String value = input.getText().toString().trim();
+                if (!value.isEmpty()) {
+                    AndroidUtilities.addToClipboard(value);
+                }
+            });
+        }
+        showDialog(builder.create());
+    }
+
+    private void showVibegramProfilePreview() {
+        if (getParentActivity() == null || userId == 0) {
+            return;
+        }
+        SharedPreferences prefs = vibegramProfilePreviewPrefs();
+        StringBuilder preview = new StringBuilder("DEMO — LOCAL SIMULATION\n\nNot an official Telegram profile.");
+        if (prefs.getBoolean(vibegramPreviewKey("premium"), false)) {
+            preview.append("\n\n[DEMO] ★ Premium");
+        }
+        if (prefs.getBoolean(vibegramPreviewKey("verified"), false)) {
+            preview.append("\n[DEMO] ✓ Verification");
+        }
+        String[] fields = {"organization", "gifts", "usernames", "number"};
+        String[] labels = {"Organization", "Gifts", "Usernames", "Collectible number"};
+        for (int i = 0; i < fields.length; i++) {
+            String value = prefs.getString(vibegramPreviewKey(fields[i]), "");
+            if (!value.isEmpty()) {
+                preview.append("\n\n[DEMO] ").append(labels[i]).append(": ").append(value);
+            }
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle("VibeGram · Demo profile");
+        builder.setMessage(preview.toString());
+        builder.setPositiveButton("Close", null);
+        showDialog(builder.create());
+    }
+
     private void createActionBarMenu(boolean animated) {
         if (actionBar == null || otherItem == null) {
             return;
@@ -13018,6 +13172,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             TLRPC.User user = getMessagesController().getUser(userId);
             if (user == null) {
                 return;
+            }
+            if (currentEncryptedChat == null) {
+                otherItem.addSubItem(vibegram_profile_preview, R.drawable.msg_edit, "VibeGram · Profile editor");
             }
             if (UserObject.isUserSelf(user)) {
                 if (myProfile) {
