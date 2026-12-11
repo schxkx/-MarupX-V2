@@ -313,6 +313,10 @@ public class FileLoadOperation {
             downloadChunkSizeBig = 1024 * 128;
             maxDownloadRequestsBig = 8;
         }
+        if (VibeGramAdvanced.enabled("download") && !forceSmallChunk && !isStory && !isStream && preloadPrefixSize == 0) {
+            maxDownloadRequests = Math.max(maxDownloadRequests, 8);
+            maxDownloadRequestsBig = Math.max(maxDownloadRequestsBig, 8);
+        }
         maxCdnParts = (int) (FileLoader.DEFAULT_MAX_FILE_SIZE / downloadChunkSizeBig);
     }
 
@@ -859,6 +863,7 @@ public class FileLoadOperation {
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
             downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
             int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
+            if (VibeGramAdvanced.enabled("download") && !premium) byteBudget = 4 * 1024 * 1024;
             currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
         }
     }
