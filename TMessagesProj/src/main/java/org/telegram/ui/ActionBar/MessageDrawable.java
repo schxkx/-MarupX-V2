@@ -35,6 +35,8 @@ public class MessageDrawable extends Drawable {
     private int currentBackgroundHeight;
     public Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Paint selectedPaint;
+    private final Paint vibegramGlassPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint vibegramNeonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int currentColor;
     private int currentGradientColor1;
     private int currentGradientColor2;
@@ -132,6 +134,40 @@ public class MessageDrawable extends Drawable {
 
     private boolean isCompact() {
         return Theme.isCompactMode(resourcesProvider) && currentType != TYPE_PREVIEW && overrideColor == null;
+    }
+
+    // Only the native VibeGram palette: preserve custom chat themes, compact mode and special overrides.
+    private boolean useVibeGramGlass() {
+        if (currentType == TYPE_PREVIEW || themePreview || overrideColor != null || isCompact()) return false;
+        final Theme.ThemeInfo active = Theme.getActiveTheme();
+        if (active == null || active.pathToFile != null || active.assetName == null) return false;
+        final int key = isOut ? Theme.key_chat_outBubble : Theme.key_chat_inBubble;
+        final int expected = VibeGramPalette.get(key, active.isDark());
+        return expected != 0 && getColor(key) == expected;
+    }
+
+    private void drawVibeGramGlass(Canvas canvas, Path bubble) {
+        final boolean dark = Theme.isCurrentThemeDark();
+        // A translucent neutral base keeps text legible even over a contrasting wallpaper.
+        vibegramGlassPaint.setStyle(Paint.Style.FILL);
+        vibegramGlassPaint.setColor(dark ? 0xB0141D25 : 0xB0FFFFFF);
+        vibegramGlassPaint.setAlpha(Color.alpha(vibegramGlassPaint.getColor()) * alpha / 255);
+        canvas.drawPath(bubble, vibegramGlassPaint);
+
+        final int tintAlpha = isSelected ? 0x68 : isOut ? 0x42 : 0x30;
+        vibegramGlassPaint.setColor(ColorUtils.setAlphaComponent(0xFF63D6CC, tintAlpha * alpha / 255));
+        canvas.drawPath(bubble, vibegramGlassPaint);
+
+        // Two lightweight strokes give a neon edge without blur layers or per-frame allocations.
+        vibegramNeonPaint.setStyle(Paint.Style.STROKE);
+        vibegramNeonPaint.setStrokeJoin(Paint.Join.ROUND);
+        vibegramNeonPaint.setStrokeCap(Paint.Cap.ROUND);
+        vibegramNeonPaint.setStrokeWidth(AndroidUtilities.dpf2(3f));
+        vibegramNeonPaint.setColor(ColorUtils.setAlphaComponent(0xFF63D6CC, 38 * alpha / 255));
+        canvas.drawPath(bubble, vibegramNeonPaint);
+        vibegramNeonPaint.setStrokeWidth(AndroidUtilities.dpf2(1f));
+        vibegramNeonPaint.setColor(ColorUtils.setAlphaComponent(dark ? 0xFF63D6CC : 0xFF087F79, (isSelected ? 255 : 220) * alpha / 255));
+        canvas.drawPath(bubble, vibegramNeonPaint);
     }
 
     private int getCompactOutColor() {
@@ -235,6 +271,10 @@ public class MessageDrawable extends Drawable {
             gradientColor1 = 0;
             gradientColor2 = 0;
             gradientColor3 = 0;
+            animatedGradient = false;
+        }
+        if (useVibeGramGlass()) {
+            gradientColor1 = gradientColor2 = gradientColor3 = 0;
             animatedGradient = false;
         }
         if (gradientColor1 != 0) {
@@ -475,7 +515,7 @@ public class MessageDrawable extends Drawable {
     }
 
     public Drawable getShadowDrawable() {
-        if (isCrossfadeBackground || isCompact()) {
+        if (isCrossfadeBackground || isCompact() || useVibeGramGlass()) {
             return null;
         }
         if (gradientShader == null && !isSelected && crossfadeFromDrawable == null) {
@@ -591,7 +631,8 @@ public class MessageDrawable extends Drawable {
             return;
         }
         Rect bounds = getBounds();
-        if (paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
+        final boolean glass = paintToUse == null && paint.getStyle() == Paint.Style.FILL && !renderingBackgroundCache && useVibeGramGlass();
+        if (!glass && paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
                 background.setBounds(bounds);
@@ -649,6 +690,10 @@ public class MessageDrawable extends Drawable {
             generatePath(path, bounds, padding, rad, smallRad, nearRad, top, drawFullBottom, drawFullTop, paintToUse != null);
         }
 
+        if (glass) {
+            drawVibeGramGlass(canvas, path);
+            return;
+        }
         canvas.drawPath(path, p);
         if (gradientShader != null && isSelected && paintToUse == null) {
             int color = getColor(Theme.key_chat_outBubbleGradientSelectedOverlay);
@@ -847,9 +892,9 @@ public class MessageDrawable extends Drawable {
                 selectedPaint.setAlpha((int) (Color.alpha(getColor(Theme.key_chat_outBubbleGradientSelectedOverlay)) * (alpha / 255.0f)));
             }
         }
-        if (gradientShader == null) {
+        if (gradientShader == null && !useVibeGramGlass()) {
             Drawable background = getBackgroundDrawable();
-            if (background.getAlpha() != alpha) {
+            if (background != null && background.getAlpha() != alpha) {
                 background.setAlpha(alpha);
             }
         }

@@ -15659,6 +15659,48 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
     }
 
+    private static final ThreadLocal<java.text.SimpleDateFormat> VIBEGRAM_MESSAGE_DATE =
+            new ThreadLocal<java.text.SimpleDateFormat>() {
+                @Override protected java.text.SimpleDateFormat initialValue() {
+                    return new java.text.SimpleDateFormat("HH:mm:ss | dd.MM.yyyy", Locale.ROOT);
+                }
+            };
+
+    private static String vibegramFormatMessageDate(int seconds) {
+        java.text.SimpleDateFormat format = VIBEGRAM_MESSAGE_DATE.get();
+        // Respect changes to the device time zone without restarting the app.
+        format.setTimeZone(java.util.TimeZone.getDefault());
+        return format.format(new java.util.Date((long) seconds * 1000L));
+    }
+
+    private String vibegramTimeString(MessageObject current, MessageObject message, boolean edited, int editDate) {
+        final String nativeTime = timeString(current, message, edited, editDate);
+        if (TextUtils.isEmpty(nativeTime) || current.messageOwner == null || message.messageOwner == null) return nativeTime;
+        int date = current.realDate != 0 ? current.realDate : message.messageOwner.date;
+        if (edited && current.realDate == 0 && !current.isRepostPreview
+                && AppGlobalConfig.getInstance(current.currentAccount).messagePrimaryEditedDate.get()) {
+            if (editDate == 0 && current.isEditing()) editDate = ConnectionsManager.getInstance(current.currentAccount).getCurrentTime();
+            if (editDate > 0) date = editDate;
+        } else if (!edited && current.realDate == 0 && !current.isRepostPreview && current.isSaved
+                && current.messageOwner.fwd_from != null
+                && !(MessageObject.getMedia(current.messageOwner) instanceof TLRPC.TL_messageMediaWidget)) {
+            int savedDate = current.messageOwner.fwd_from.saved_date;
+            int forwardDate = current.messageOwner.fwd_from.date;
+            if (savedDate != 0 || forwardDate != 0) date = savedDate != 0 ? savedDate : forwardDate;
+        }
+        if (date <= 0 || date == 0x7FFFFFFE) return nativeTime;
+        String formatted = vibegramFormatMessageDate(date);
+        if (edited && current.realDate == 0 && !current.isRepostPreview) {
+            formatted = getString(R.string.EditedMessage) + " " + formatted;
+        }
+        // Tiny media, round videos and grouped tiles cannot always fit a long footer.
+        if (message.type != MessageObject.TYPE_TEXT) {
+            final int width = availableTimeWidth > 0 ? availableTimeWidth : dp(140);
+            if (Theme.chat_timePaint.measureText(formatted) + dp(message.isOutOwner() ? 30 : 12) > width) return nativeTime;
+        }
+        return formatted;
+    }
+
     void measureTime(MessageObject messageObject) {
         CharSequence signString;
         MessageObject primaryMessageObject = getPrimaryMessageObject();
@@ -15725,7 +15767,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             }
         }
-        timeString = timeString(currentMessageObject, messageObject, edited, currentMessagesGroup != null ? currentMessagesGroup.getMaxEditDate() : messageObject.messageOwner.edit_date);
+        timeString = vibegramTimeString(currentMessageObject, messageObject, edited, currentMessagesGroup != null ? currentMessagesGroup.getMaxEditDate() : messageObject.messageOwner.edit_date);
         if (currentMessageObject.messageOwner.video_processing_pending) {
             timeString = formatString(R.string.ScheduledTimeApprox, timeString);
         }
