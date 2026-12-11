@@ -4013,6 +4013,12 @@ public class ChatActivity extends BaseFragment implements
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(final int id) {
+                if (id == 27107) {
+                    boolean enabled = !org.telegram.messenger.VibeGramGhost.get(currentAccount, "enabled");
+                    org.telegram.messenger.VibeGramGhost.set(currentAccount, "enabled", enabled);
+                    android.widget.Toast.makeText(getParentActivity(), enabled ? "Ghost Mode an" : "Ghost Mode aus", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 if (id == 27106) { showVibegramAnalytics(); return; }
                 if (id == 27101) { showVibegramChatNote(); return; }
                 if (id == 27102) { if (!isSecretChat() && !isThreadChat()) jumpToDate(1); return; }
@@ -4599,6 +4605,7 @@ public class ChatActivity extends BaseFragment implements
             headerItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
 
             if (chatMode == MODE_DEFAULT && !inPreviewMode && currentEncryptedChat == null) {
+                if (org.telegram.messenger.VibeGramGhost.get(currentAccount, "button")) headerItem.lazilyAddSubItem(27107, R.drawable.msg_permissions, "Ghost Mode umschalten");
                 if (VibeGramSpecialsActivity.enabled(getUserConfig().getClientUserId(), "analytics")) headerItem.lazilyAddSubItem(27106, R.drawable.msg_search, "Chat Analytics");
                 if (org.telegram.messenger.VibeGramAdvanced.enabled("notes")) headerItem.lazilyAddSubItem(27101, R.drawable.msg_edit, "Chatnotiz");
                 if (org.telegram.messenger.VibeGramAdvanced.enabled("first") && !isThreadChat()) headerItem.lazilyAddSubItem(27102, R.drawable.msg_search, "Zur ältesten Nachricht");
