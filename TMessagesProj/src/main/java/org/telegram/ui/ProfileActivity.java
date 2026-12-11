@@ -13075,7 +13075,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (prefs.getBoolean(vibegramPreviewKey("verified"), false)) icons.add(R.drawable.verified_profile);
         if (prefs.getBoolean(vibegramPreviewKey("major"), false)) icons.add(R.drawable.filled_rating_crown);
         if (!vibegramInlineValue("organization").isEmpty()) icons.add(R.drawable.msg_admins);
-        if (icons.isEmpty()) return original;
+        if (icons.isEmpty() && vibegramInlineValue("usernames").isEmpty()
+                && vibegramInlineValue("number").isEmpty() && vibegramInlineValue("gifts").isEmpty()) return original;
         SpannableStringBuilder label = new SpannableStringBuilder(original);
         int start = label.length();
         // Explicit preview marker remains before all local icons; official account badges are unchanged.
@@ -13266,11 +13267,31 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return true;
     }
 
+    private String vibegramFormatPreviewIdentity(String field, String raw) {
+        if ("number".equals(field)) {
+            String digits = raw.replaceAll("[\\s()+-]", "");
+            if (!digits.matches("888[0-9]{8}")) return "";
+            return "+888 " + digits.substring(3, 7) + " " + digits.substring(7);
+        }
+        if ("usernames".equals(field)) {
+            java.util.LinkedHashMap<String, String> names = new java.util.LinkedHashMap<>();
+            for (String part : raw.split("[\\s,;]+")) {
+                String name = part.replaceFirst("^@", "");
+                if (!name.matches("[A-Za-z0-9_]{4,32}")) return "";
+                names.put(name.toLowerCase(java.util.Locale.ROOT), "@" + name);
+            }
+            return TextUtils.join(", ", names.values());
+        }
+        return raw;
+    }
+
     private boolean bindVibegramInlinePreview(TextDetailCell cell, int position) {
         String field = vibegramPreviewFieldForRow(position);
         if (field == null) return false;
         String preview = vibegramInlineValue(field);
         if (preview.isEmpty()) return false;
+        String formatted = vibegramFormatPreviewIdentity(field, preview);
+        if (!formatted.isEmpty()) preview = formatted;
         boolean number = "number".equals(field);
         // Keep the preview designation in the primary text, not only in a subtitle.
         // This is a local sample; real account data and link spans are never substituted.
@@ -13414,7 +13435,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         input.setSingleLine(!"reply".equals(field) && !"gifts".equals(field));
         if ("gifts".equals(field)) input.setMaxLines(5);
         input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(maxLength)});
-        input.setHint(title);
+        input.setHint("number".equals(field) ? "+888 0000 0000" :
+                "usernames".equals(field) ? "@username, @secondname" : title);
         input.setContentDescription(title);
         input.setText(prefs.getString(key, ""));
         input.setSelection(input.length());
@@ -13429,6 +13451,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         builder.setNegativeButton("Cancel", null);
         builder.setPositiveButton("Save", (dialog, which) -> {
             String value = input.getText().toString().trim();
+            if (("number".equals(field) || "usernames".equals(field)) && !value.isEmpty()) {
+                String formatted = vibegramFormatPreviewIdentity(field, value);
+                if (formatted.isEmpty()) {
+                    Toast.makeText(getParentActivity(), "number".equals(field)
+                            ? "Format: +888 0000 0000" : "Use @usernames with 4–32 letters, digits or underscores.",
+                            Toast.LENGTH_LONG).show();
+                    AndroidUtilities.runOnUIThread(() -> editVibegramPreviewField(field, title, maxLength), 250);
+                    return;
+                }
+                value = formatted;
+            }
             if ("gifts".equals(field) && !value.isEmpty()) {
                 java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
                 for (String part : value.split("[\\s,;]+")) {
@@ -13842,7 +13875,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         layout.addView(cards, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
         builder.setTitle("VibeGram · Local gift gallery");
-        builder.setMessage("LOCAL PREVIEW — not owned or received gifts.");
+        TLRPC.User previewUser = getMessagesController().getUser(userId);
+        builder.setMessage("LOCAL PREVIEW — not owned or received gifts."
+                + (previewUser == null ? "" : "\nVorschau-Profil: " + UserObject.getUserName(previewUser)));
         builder.setView(layout);
         builder.setPositiveButton("Close", null);
         AlertDialog dialog = builder.create();
@@ -13858,7 +13893,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         SharedPreferences prefs = vibegramProfilePreviewPrefs();
+        TLRPC.User previewUser = getMessagesController().getUser(userId);
         StringBuilder preview = new StringBuilder("DEMO — LOCAL SIMULATION\n\nNot an official Telegram profile.");
+        if (previewUser != null) {
+            preview.append("\n\nVorschau-Profil: ").append(UserObject.getUserName(previewUser));
+        }
         if (prefs.getBoolean(vibegramPreviewKey("premium"), false)) {
             preview.append("\n\n[DEMO] ★ Premium");
         }
