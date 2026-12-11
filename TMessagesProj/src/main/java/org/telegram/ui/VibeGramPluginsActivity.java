@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.view.View;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.UItem;
@@ -54,21 +55,21 @@ public final class VibeGramPluginsActivity extends UniversalFragment {
         items.add(UItem.asHeader("Plugin management"));
         items.add(UItem.asCheck(SAFE, "Safe mode").setChecked(store.safeMode()));
         items.add(UItem.asShadow("Safe mode prevents all local plugin actions without changing saved switches."));
-        items.add(UItem.asButton(IMPORT, "Load from file (.json)"));
-        items.add(UItem.asButton(EXAMPLE, "Install example plugin"));
-        items.add(UItem.asButton(INFO, "Compatibility and permissions"));
+        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(IMPORT, R.drawable.msg_view_file, "Load from file (.json)"));
+        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(EXAMPLE, R.drawable.msg_addcontact, "Install example plugin"));
+        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(INFO, R.drawable.msg_permissions, "Compatibility and permissions"));
         items.add(UItem.asShadow("API v1: local data-only manifests. No JavaScript, JVM bridge, network, messages or account data."));
         items.add(UItem.asHeader("Installed plugins"));
         if (displayed.isEmpty()) items.add(UItem.asShadow("No plugins installed."));
         for (int i = 0; i < displayed.size(); i++) {
             VibeGramPluginStore.Plugin p = displayed.get(i);
             String state = !p.enabled ? "Disabled" : store.safeMode() ? "Paused" : "Enabled";
-            items.add(UItem.asButton(FIRST_PLUGIN + i, p.name, state));
+            items.add(VibeGramSettingsActivity.MenuRow.Factory.of(FIRST_PLUGIN + i, R.drawable.msg_permissions, p.name, null, state));
         }
         items.add(UItem.asShadow(null));
         items.add(UItem.asHeader("Diagnostics"));
-        items.add(UItem.asButton(LOGS, "Plugin logs"));
-        items.add(UItem.asButton(CLEAR, "Clear logs"));
+        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(LOGS, R.drawable.msg_view_file, "Plugin logs"));
+        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(CLEAR, R.drawable.msg_delete, "Clear logs"));
         items.add(UItem.asShadow("Developed by @marup"));
     }
 

@@ -13125,7 +13125,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 "Animated gift gallery"
         };
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
-        builder.setTitle("LarpGram Tools");
+        builder.setTitle("VibeGram Tools");
         builder.setMessage("Lokale Vorschau · keine offiziellen Abzeichen, Geschenke oder Kontodaten.");
         int[] icons = {
                 R.drawable.msg_premium_liststar, R.drawable.verified_profile, R.drawable.msg_admins,

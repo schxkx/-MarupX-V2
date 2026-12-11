@@ -63,9 +63,9 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         items.add(MenuRow.Factory.of(PRIVACY, R.drawable.msg2_policy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
         items.add(MenuRow.Factory.of(POWER, R.drawable.msg2_battery, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
         items.add(UItem.asShadow(null));
-        items.add(UItem.asHeader("VibeGram Tools"));
+        items.add(UItem.asHeader("Erweiterungen"));
         items.add(MenuRow.Factory.of(PLUGINS, R.drawable.msg_permissions, "Plugins", "Lokale Plugins und Berechtigungen"));
-        items.add(MenuRow.Factory.of(LARP_TOOLS, R.drawable.msg2_folder, "LarpGram Tools", "Profil, NFT und Automatisierung"));
+        items.add(MenuRow.Factory.of(LARP_TOOLS, R.drawable.msg2_folder, "VibeGram Tools", "Profil, NFT und Automatisierung"));
         items.add(UItem.asShadow("Developed by @marup\nTelegram base " + BuildVars.BUILD_VERSION_STRING));
     }
 
@@ -117,7 +117,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         };
 
         @Override protected boolean useSimpleActionBar() { return true; }
-        @Override protected CharSequence getTitle() { return "LarpGram Tools"; }
+        @Override protected CharSequence getTitle() { return "VibeGram Tools"; }
         @Override public View createView(Context context) {
             setHasOwnBackground(true);
             View view = super.createView(context);
@@ -199,6 +199,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         private final ImageView arrowView;
         private final TextView titleView;
         private final TextView subtitleView;
+        private final TextView valueView;
         private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean divider;
 
@@ -241,6 +242,17 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             subtitleParams.topMargin = dp(3);
             text.addView(subtitleView, subtitleParams);
 
+            valueView = new TextView(context);
+            valueView.setTextSize(13);
+            valueView.setMaxLines(2);
+            valueView.setMaxWidth(dp(104));
+            valueView.setEllipsize(TextUtils.TruncateAt.END);
+            valueView.setGravity(Gravity.END);
+            valueView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+            valueParams.setMarginEnd(dp(8));
+            addView(valueView, valueParams);
+
             arrowView = new ImageView(context);
             arrowView.setImageResource(R.drawable.msg_arrowright);
             arrowView.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -257,14 +269,21 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             subtitleView.setText(item.subtext);
             subtitleView.setVisibility(TextUtils.isEmpty(item.subtext) ? GONE : VISIBLE);
             setMinimumHeight(dp(TextUtils.isEmpty(item.subtext) ? 52 : 64));
-            setContentDescription(TextUtils.isEmpty(item.subtext) ? item.text : item.text + ", " + item.subtext);
+            valueView.setText(item.textValue);
+            valueView.setVisibility(TextUtils.isEmpty(item.textValue) ? GONE : VISIBLE);
+            StringBuilder description = new StringBuilder(item.text == null ? "" : item.text);
+            if (!TextUtils.isEmpty(item.subtext)) description.append(", ").append(item.subtext);
+            if (!TextUtils.isEmpty(item.textValue)) description.append(", ").append(item.textValue);
+            setContentDescription(description.toString());
             updateColors();
             invalidate();
         }
 
         @Override public void updateColors() {
             boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            iconView.setColorFilter(dark ? 0xFF63D6CC : 0xFF087F79);
+            int accent = dark ? 0xFF63D6CC : 0xFF087F79;
+            iconView.setColorFilter(accent);
+            valueView.setTextColor(accent);
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
             arrowView.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider));
@@ -296,12 +315,22 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             @Override public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
                 ((MenuRow) view).bind(item, divider);
             }
+            @Override public boolean contentsEquals(UItem a, UItem b) {
+                return a.itemEquals(b) && a.enabled == b.enabled;
+            }
+            public static UItem of(int id, int icon, CharSequence title) {
+                return of(id, icon, title, null, null);
+            }
             public static UItem of(int id, int icon, CharSequence title, CharSequence subtitle) {
+                return of(id, icon, title, subtitle, null);
+            }
+            public static UItem of(int id, int icon, CharSequence title, CharSequence subtitle, CharSequence value) {
                 UItem item = UItem.ofFactory(Factory.class);
                 item.id = id;
                 item.iconResId = icon;
                 item.text = title;
                 item.subtext = subtitle;
+                item.textValue = value;
                 return item;
             }
         }
