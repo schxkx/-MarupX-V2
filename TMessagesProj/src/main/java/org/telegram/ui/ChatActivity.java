@@ -2206,6 +2206,12 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 return;
             }
+            if (org.telegram.messenger.VibeGramAdvanced.enabled("double_edit") && chatMode == MODE_DEFAULT && messageObject != null
+                    && messageObject.isOutOwner() && messageObject.getId() > 0 && messageObject.type == MessageObject.TYPE_TEXT
+                    && messageObject.canEditMessage(currentChat) && chatActivityEnterView != null && !chatActivityEnterView.hasAudioToSend()
+                    && messageObject.getDialogId() == dialog_id && !actionBar.isActionModeShowed()) {
+                startEditingMessageObject(messageObject); return;
+            }
             if (messageObject.isSecret() || !messageObject.canSetReaction() || messageObject.isExpiredStory() || messageObject.type == MessageObject.TYPE_JOINED_CHANNEL) {
                 return;
             }
@@ -4007,6 +4013,8 @@ public class ChatActivity extends BaseFragment implements
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(final int id) {
+                if (id == 27101) { showVibegramChatNote(); return; }
+                if (id == 27102) { if (!isSecretChat() && !isThreadChat()) jumpToDate(1); return; }
                 if (id == vibegram_chat_gift_preview) {
                     AndroidUtilities.runOnUIThread(() -> showVibegramChatGiftInput(), 250);
                     return;
@@ -4589,6 +4597,10 @@ public class ChatActivity extends BaseFragment implements
             otherIcon.addView(headerItem.getIconView());
             headerItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
 
+            if (chatMode == MODE_DEFAULT && !inPreviewMode && currentEncryptedChat == null) {
+                if (org.telegram.messenger.VibeGramAdvanced.enabled("notes")) headerItem.lazilyAddSubItem(27101, R.drawable.msg_edit, "Chatnotiz");
+                if (org.telegram.messenger.VibeGramAdvanced.enabled("first") && !isThreadChat()) headerItem.lazilyAddSubItem(27102, R.drawable.msg_search, "Zur ältesten Nachricht");
+            }
             if (chatMode == MODE_DEFAULT && currentUser != null && currentEncryptedChat == null && !inPreviewMode) {
                 headerItem.lazilyAddSubItem(vibegram_chat_gift_preview, R.drawable.msg_gift_premium, "VibeGram · Collectible preview");
             }
@@ -13339,6 +13351,34 @@ public class ChatActivity extends BaseFragment implements
             }
         }
         return groupedMessages;
+    }
+
+    private void showVibegramChatNote() {
+        if (getParentActivity() == null || isSecretChat() || chatMode != MODE_DEFAULT) return;
+        final SharedPreferences prefs = getParentActivity().getSharedPreferences("vibegram_chat_notes", Context.MODE_PRIVATE);
+        final String key = currentAccount + "_" + dialog_id + "_" + getTopicId();
+        EditText input = new EditText(getParentActivity());
+        input.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        input.setHint("Private lokale Notiz");
+        input.setMinLines(3);
+        input.setGravity(Gravity.TOP | Gravity.START);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8000)});
+        input.setText(prefs.getString(key, ""));
+        android.widget.LinearLayout box = new android.widget.LinearLayout(getParentActivity());
+        box.setPadding(dp(20), dp(12), dp(20), dp(12));
+        box.addView(input, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        showDialog(new AlertDialog.Builder(getParentActivity(), themeDelegate)
+                .setTitle("Chatnotiz · nur lokal").setView(box)
+                .setNegativeButton("Abbrechen", null)
+                .setNeutralButton("Löschen", (d, w) -> prefs.edit().remove(key).apply())
+                .setPositiveButton("Speichern", (d, w) -> prefs.edit().putString(key, input.getText().toString()).apply()).create());
+    }
+
+    private boolean vibegramCanExport(MessageObject m) {
+        return m != null && m.messageOwner != null && m.getId() > 0 && m.type == MessageObject.TYPE_TEXT
+                && !isSecretChat() && !isPeerNoForwards() && !m.messageOwner.noforwards
+                && m.messageOwner.ttl_period == 0 && m.messageOwner.ttl == 0
+                && !m.isSponsored() && !m.isSecret() && !TextUtils.isEmpty(m.messageText);
     }
 
     public void jumpToDate(int date) {
@@ -35200,6 +35240,15 @@ public class ChatActivity extends BaseFragment implements
         }
         boolean preserveDim = false;
         switch (option) {
+            case 27103:
+            case 27104:
+            case 27105: {
+                if (vibegramCanExport(selectedObject)) {
+                    if (option == 27103) AndroidUtilities.addToClipboard(String.valueOf(selectedObject.getId()));
+                    else org.telegram.messenger.VibeGramAdvanced.exportText(getParentActivity(), selectedObject.messageText.toString(), option == 27105);
+                }
+                break;
+            }
             case OPTION_RETRY: {
                 final MessageObject object = selectedObject;
                 final MessageObject.GroupedMessages group = selectedObjectGroup;
@@ -46007,11 +46056,11 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public boolean supportsThanosEffect() {
-        return ThanosEffect.supports() && LiteMode.isEnabled(LiteMode.FLAG_CHAT_THANOS);
+        return ThanosEffect.supports() && (LiteMode.isEnabled(LiteMode.FLAG_CHAT_THANOS) || org.telegram.messenger.VibeGramAdvanced.enabled("dust"));
     }
 
     public ThanosEffect getChatThanosEffect() {
-        if (!LiteMode.isEnabled(LiteMode.FLAG_CHAT_THANOS) || !ThanosEffect.supports()) {
+        if (!supportsThanosEffect()) {
             return null;
         }
         if (chatListThanosEffect == null || chatListThanosEffect.destroyed) {
@@ -48084,6 +48133,14 @@ public class ChatActivity extends BaseFragment implements
             icons.add(sendMoneyIndex, R.drawable.ic_gram);
         }
 
+        if (org.telegram.messenger.VibeGramAdvanced.enabled("message_menu") && !isEphemeral && !noforwardsOrPaidMedia
+                && vibegramCanExport(selectedObject) && options.contains(OPTION_COPY)) {
+            items.add("Nachrichten-ID kopieren"); options.add(27103); icons.add(R.drawable.msg_copy);
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                items.add("Als TXT speichern"); options.add(27104); icons.add(R.drawable.msg_copy);
+                items.add("Als PNG speichern"); options.add(27105); icons.add(R.drawable.msg_copy);
+            }
+        }
         if (showWelcomeMessageRevertOption(primaryMessage)) {
             items.add(getString(R.string.WelcomeMessageRevert));
             options.add(OPTION_WELCOME_REVERT);
