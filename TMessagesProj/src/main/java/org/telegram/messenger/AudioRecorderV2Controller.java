@@ -55,6 +55,7 @@ final class AudioRecorderV2Controller {
     AudioRecorderV2Controller(
             @NonNull Context context,
             @NonNull File outputDirectory,
+            int voiceEffect,
             @NonNull Listener listener
     ) {
         this.listener = listener;
@@ -63,6 +64,7 @@ final class AudioRecorderV2Controller {
                 .setMinimumDurationMs(700L)
                 .setMaximumDurationMs(0L)
                 .setNoiseSuppression(SharedSettings.audioRecorderNoiseSuppression.get())
+                .setVibegramVoiceEffect(voiceEffect)
                 .setPreviewPlaybackEnabled(false)
                 .setListener(new AudioRecordingSession.Listener() {
                     @Override
