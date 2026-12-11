@@ -2142,6 +2142,74 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     }
 
+    /** Read-only local preview using Telegram's actual animated gift header and attribute table. */
+    public static void showLocalGiftPreview(Context context, int account, TL_stars.StarGift gift,
+                                            Theme.ResourcesProvider resourcesProvider) {
+        if (context == null || gift == null || gift.getDocument() == null) return;
+        BottomSheet sheet = new BottomSheet(context, false, resourcesProvider);
+        sheet.fixNavigationBarKey(Theme.key_dialogBackground);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(context);
+        scroll.setFillViewport(false);
+        LinearLayout layout = new LinearLayout(context);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(layout, new android.widget.ScrollView.LayoutParams(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        TextView marker = new TextView(context);
+        marker.setText("LOKALE VORSCHAU · KEIN ERHALT / BESITZ");
+        marker.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+        marker.setTextSize(12);
+        marker.setTypeface(AndroidUtilities.bold());
+        marker.setGravity(Gravity.CENTER);
+        marker.setPadding(dp(12), dp(12), dp(12), dp(12));
+        layout.addView(marker, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        TopView header = new TopView(context, resourcesProvider, sheet::dismiss,
+                null, null, null, null, null, null, null);
+        layout.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        header.setGift(gift, false, false, false, false, false);
+        header.setShowOptions(false);
+        String title = gift instanceof TL_stars.TL_starGiftUnique
+                ? gift.title + " #" + LocaleController.formatNumber(gift.num, ',')
+                : "Geschenk";
+        TL_stars.starGiftAttributeModel model = gift.attributes == null ? null :
+                findAttribute(gift.attributes, TL_stars.starGiftAttributeModel.class);
+        header.setText(0, title, model == null ? "Lokale Vorschau" : model.name, null, null);
+
+        TableView table = new TableView(context, resourcesProvider);
+        TLRPC.User profile = MessagesController.getInstance(account).getUser(UserConfig.getInstance(account).getClientUserId());
+        table.addRow("Vorschau-Profil", profile == null ? "Eigenes Profil" : UserObject.getUserName(profile));
+        if (gift instanceof TL_stars.TL_starGiftUnique) {
+            TL_stars.TL_starGiftUnique unique = (TL_stars.TL_starGiftUnique) gift;
+            long ownerId = DialogObject.getPeerDialogId(unique.owner_id);
+            if (!TextUtils.isEmpty(unique.owner_address)) {
+                table.addRow("Tatsächlicher Besitzer", unique.owner_address);
+            } else if (ownerId != 0 && MessagesController.getInstance(account).getUserOrChat(ownerId) != null) {
+                table.addRow("Tatsächlicher Besitzer", DialogObject.getShortName(MessagesController.getInstance(account).getUserOrChat(ownerId)));
+            } else if (!TextUtils.isEmpty(unique.owner_name)) {
+                table.addRow("Tatsächlicher Besitzer", unique.owner_name);
+            } else {
+                table.addRow("Tatsächlicher Besitzer", "Nicht verfügbar");
+            }
+            if (gift.attributes != null) {
+                addAttributeRow(table, findAttribute(gift.attributes, TL_stars.starGiftAttributeModel.class));
+                addAttributeRow(table, findAttribute(gift.attributes, TL_stars.starGiftAttributePattern.class));
+                addAttributeRow(table, findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class));
+            }
+            table.addRow(getString(R.string.Gift2Quantity),
+                    formatPluralStringComma("Gift2QuantityIssued1", unique.availability_issued)
+                    + formatPluralStringComma("Gift2QuantityIssued2", unique.availability_total));
+        }
+        layout.addView(table, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 16, 16, 16));
+        ButtonWithCounterView close = new ButtonWithCounterView(context, resourcesProvider).setRound();
+        close.setText(getString(R.string.OK), false);
+        close.setOnClickListener(v -> sheet.dismiss());
+        layout.addView(close, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 12));
+        sheet.setCustomView(scroll);
+        sheet.show();
+        header.imageView[0].getImageReceiver().startAnimation(true);
+    }
+
     public static class TopView extends FrameLayout {
 
         private final Theme.ResourcesProvider resourcesProvider;
