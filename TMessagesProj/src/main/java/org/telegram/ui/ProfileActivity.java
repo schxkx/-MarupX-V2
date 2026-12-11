@@ -621,7 +621,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
-    private static final int vibegram_profile_preview = 90701;
+    private static final int vibegram_profile_preview = 49;
 
     private Rect rect = new Rect();
 
@@ -2990,7 +2990,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     return;
                 }
                 if (id == vibegram_profile_preview) {
-                    showVibegramProfileEditor();
+                    AndroidUtilities.runOnUIThread(() -> showVibegramProfileEditor(), 250);
                     return;
                 }
                 if (id == -1) {
@@ -13037,6 +13037,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case 1:
                     String key = vibegramPreviewKey(which == 0 ? "premium" : "verified");
                     prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
+                    Toast.makeText(getParentActivity(), "Local preview updated", Toast.LENGTH_SHORT).show();
                     showVibegramProfileEditor();
                     break;
                 case 2:
@@ -13069,8 +13070,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             editor.remove(vibegramPreviewKey(field));
                         }
                         editor.apply();
+                        Toast.makeText(getParentActivity(), "Local preview reset", Toast.LENGTH_SHORT).show();
+                        AndroidUtilities.runOnUIThread(() -> showVibegramProfileEditor(), 250);
                     });
-                    showDialog(confirm.create());
+                    showDialog(confirm.create(), true, null);
                     break;
                 case 9:
                     showVibegramRuleMenu();
@@ -13079,9 +13082,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     showVibegramCollectibleLink();
                     break;
             }
-        }));
+        }, 250));
         builder.setNegativeButton("Close", null);
-        showDialog(builder.create());
+        showDialog(builder.create(), true, null);
     }
 
     private void editVibegramPreviewField(String field, String title, int maxLength) {
@@ -13115,16 +13118,21 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else {
                 prefs.edit().putString(key, value).apply();
             }
+            if (getParentActivity() != null) {
+                Toast.makeText(getParentActivity(), "Saved locally", Toast.LENGTH_SHORT).show();
+                AndroidUtilities.runOnUIThread(() -> showVibegramProfileEditor(), 250);
+            }
         });
         if ("reply".equals(field)) {
             builder.setNeutralButton("Copy", (dialog, which) -> {
                 String value = input.getText().toString().trim();
                 if (!value.isEmpty()) {
                     AndroidUtilities.addToClipboard(value);
+                    if (getParentActivity() != null) Toast.makeText(getParentActivity(), "Copied", Toast.LENGTH_SHORT).show();
                 }
             });
         }
-        showDialog(builder.create());
+        showDialog(builder.create(), true, null);
     }
 
     private static final String[] VIBEGRAM_RULE_TYPES = {
@@ -13177,12 +13185,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         if (i != index) remaining.put(current.opt(i));
                     }
                     vibegramProfilePreviewPrefs().edit().putString(vibegramPreviewKey("rules"), remaining.toString()).apply();
+                    Toast.makeText(getParentActivity(), "Rule deleted", Toast.LENGTH_SHORT).show();
+                    AndroidUtilities.runOnUIThread(() -> showVibegramRuleMenu(), 250);
                 });
-                showDialog(confirm.create());
+                showDialog(confirm.create(), true, null);
             }
-        }));
+        }, 250));
         builder.setNegativeButton("Close", null);
-        showDialog(builder.create());
+        showDialog(builder.create(), true, null);
     }
 
     private EditText vibegramRuleInput(LinearLayout layout, String label, int limit, String initial) {
@@ -13217,9 +13227,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         AlertDialog.Builder picker = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
         picker.setTitle("Select demo gift");
         picker.setItems(new CharSequence[]{"NFT reference (t.me/nft/...)", "Regular demo gift (bear, heart, etc.)"},
-                (d, n) -> AndroidUtilities.runOnUIThread(() -> showVibegramRuleFields(type, n == 0 ? "nft" : "regular")));
+                (d, n) -> AndroidUtilities.runOnUIThread(() -> showVibegramRuleFields(type, n == 0 ? "nft" : "regular"), 250));
         picker.setNegativeButton("Cancel", null);
-        showDialog(picker.create());
+        showDialog(picker.create(), true, null);
     }
 
     private void showVibegramRuleFields(int type, String kind) {
@@ -13255,13 +13265,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 rules.put(rule);
                 vibegramProfilePreviewPrefs().edit().putString(vibegramPreviewKey("rules"), rules.toString()).apply();
                 android.widget.Toast.makeText(getParentActivity(), "Local demo rule saved", android.widget.Toast.LENGTH_SHORT).show();
+                AndroidUtilities.runOnUIThread(() -> showVibegramRuleMenu(), 250);
             } catch (IllegalArgumentException | org.json.JSONException e) {
                 if (getParentActivity() != null) {
                     android.widget.Toast.makeText(getParentActivity(), "Invalid input. Use a valid phrase, gift reference and delay.", android.widget.Toast.LENGTH_LONG).show();
                 }
             }
         });
-        showDialog(builder.create());
+        showDialog(builder.create(), true, null);
     }
 
     // Opens Telegram's existing collectible viewer, without creating messages or transfers.
@@ -13292,7 +13303,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (getParentActivity() != null) Browser.openUrl(getParentActivity(), url);
             });
         });
-        showDialog(builder.create());
+        showDialog(builder.create(), true, null);
     }
 
     private void showVibegramRuleTest() {
@@ -13313,7 +13324,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             boolean isIncoming = incoming.isChecked();
             if (!text.isEmpty()) AndroidUtilities.runOnUIThread(() -> renderVibegramRuleTest(text, isIncoming));
         });
-        showDialog(builder.create());
+        showDialog(builder.create(), true, null);
     }
 
     private TextView vibegramGiftCardText(Context context, String value, int size, int color, int gravity) {
@@ -13499,7 +13510,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         builder.setTitle("VibeGram · Demo profile");
         builder.setMessage(preview.toString());
         builder.setPositiveButton("Close", null);
-        showDialog(builder.create());
+        showDialog(builder.create(), true, null);
     }
 
     private void createActionBarMenu(boolean animated) {
