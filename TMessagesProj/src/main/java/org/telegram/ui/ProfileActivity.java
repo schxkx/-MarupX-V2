@@ -10438,6 +10438,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (arguments != null && arguments.containsKey("vibegram_tools_action")) {
+            AndroidUtilities.runOnUIThread(this::maybeOpenVibegramToolsAction, 350);
+        }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }
@@ -10745,7 +10748,20 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         transitionAnimationInProress = false;
         checkPhotoDescriptionAlpha();
+        if (isOpen && !backward && arguments != null && arguments.containsKey("vibegram_tools_action")) {
+            AndroidUtilities.runOnUIThread(this::maybeOpenVibegramToolsAction, 250);
+        }
     }
+    private void maybeOpenVibegramToolsAction() {
+        if (isFinished || isPaused() || transitionAnimationInProress || getParentActivity() == null ||
+                userId == 0 || currentEncryptedChat != null || arguments == null ||
+                !arguments.containsKey("vibegram_tools_action")) return;
+        int action = arguments.getInt("vibegram_tools_action", -1);
+        arguments.remove("vibegram_tools_action");
+        openVibegramToolsAction(action);
+    }
+
+
 
     @Keep
     public float getAvatarAnimationProgress() {
@@ -13022,11 +13038,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         StringBuilder values = new StringBuilder("VibeGram · Lokale Profilvorschau\nKeine offiziellen Abzeichen oder Kontodaten");
         boolean premium = prefs.getBoolean(vibegramPreviewKey("premium"), false);
         boolean verified = prefs.getBoolean(vibegramPreviewKey("verified"), false);
+        boolean major = prefs.getBoolean(vibegramPreviewKey("major"), false);
         if (premium) values.append("\n\n★ Premium (Vorschau)");
         if (verified) values.append("\n✓ Verifizierung (Vorschau)");
         String[] keys = {"organization", "usernames", "number", "gifts"};
         String[] labels = {"Organisation", "Benutzername", "Sammlernummer", "Geschenke"};
-        boolean hasValues = premium || verified;
+        if (major) values.append("\n✦ Major (Vorschau)");
+        boolean hasValues = premium || verified || major;
         for (int i = 0; i < keys.length; i++) {
             String value = prefs.getString(vibegramPreviewKey(keys[i]), "");
             if (!TextUtils.isEmpty(value)) {
@@ -13071,7 +13089,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 "Open profile preview",
                 "Reset local preview",
                 "Automation rules",
-                "View collectible by link"
+                "View collectible by link",
+                "Major badge preview: " + (prefs.getBoolean(vibegramPreviewKey("major"), false) ? "On" : "Off"),
+                "Animated gift gallery"
         };
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
         builder.setTitle("VibeGram · Profile editor");
@@ -13080,61 +13100,73 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (getParentActivity() == null) {
                 return;
             }
-            switch (which) {
-                case 0:
-                case 1:
-                    String key = vibegramPreviewKey(which == 0 ? "premium" : "verified");
-                    prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
-                    refreshVibegramProfileRow();
-                    Toast.makeText(getParentActivity(), "Local preview updated", Toast.LENGTH_SHORT).show();
-                    showVibegramProfileEditor();
-                    break;
-                case 2:
-                    editVibegramPreviewField("organization", "Organization preview", 80);
-                    break;
-                case 3:
-                    editVibegramPreviewField("gifts", "Gift names (preview)", 160);
-                    break;
-                case 4:
-                    editVibegramPreviewField("usernames", "Usernames (preview)", 120);
-                    break;
-                case 5:
-                    editVibegramPreviewField("number", "Collectible number (preview)", 40);
-                    break;
-                case 6:
-                    editVibegramPreviewField("reply", "Manual quick reply", 500);
-                    break;
-                case 7:
-                    showVibegramProfilePreview();
-                    break;
-                case 8:
-                    AlertDialog.Builder confirm = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
-                    confirm.setTitle("Reset local preview?");
-                    confirm.setMessage("Only the VibeGram preview, automation rules and quick reply for this profile will be cleared.");
-                    confirm.setNegativeButton("Cancel", null);
-                    confirm.setPositiveButton("Reset", (d, w) -> {
-                        if (getParentActivity() == null) return;
-                        SharedPreferences.Editor editor = prefs.edit();
-                        for (String field : new String[]{"premium", "verified", "organization", "gifts", "usernames", "number", "reply", "rules"}) {
-                            editor.remove(vibegramPreviewKey(field));
-                        }
-                        editor.apply();
-                        refreshVibegramProfileRow();
-                        Toast.makeText(getParentActivity(), "Local preview reset", Toast.LENGTH_SHORT).show();
-                        AndroidUtilities.runOnUIThread(() -> showVibegramProfileEditor(), 250);
-                    });
-                    showDialog(confirm.create(), true, null);
-                    break;
-                case 9:
-                    showVibegramRuleMenu();
-                    break;
-                case 10:
-                    showVibegramCollectibleLink();
-                    break;
-            }
+            openVibegramToolsAction(which);
         }, 250));
         builder.setNegativeButton("Close", null);
         showDialog(builder.create(), true, null);
+    }
+
+
+    private void openVibegramToolsAction(int which) {
+        if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null || isFinished || isPaused()) return;
+        if (which == -1) { showVibegramProfileEditor(); return; }
+        SharedPreferences prefs = vibegramProfilePreviewPrefs();
+        switch (which) {
+            case 0:
+            case 1:
+            case 11:
+                String key = vibegramPreviewKey(which == 0 ? "premium" : which == 1 ? "verified" : "major");
+                prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
+                refreshVibegramProfileRow();
+                Toast.makeText(getParentActivity(), "Local preview updated", Toast.LENGTH_SHORT).show();
+                showVibegramProfileEditor();
+                break;
+            case 2:
+                editVibegramPreviewField("organization", "Organization preview", 80);
+                break;
+            case 3:
+                editVibegramPreviewField("gifts", "Gift links or names (preview)", 160);
+                break;
+            case 4:
+                editVibegramPreviewField("usernames", "Usernames (preview)", 120);
+                break;
+            case 5:
+                editVibegramPreviewField("number", "Collectible number (preview)", 40);
+                break;
+            case 6:
+                editVibegramPreviewField("reply", "Manual quick reply", 500);
+                break;
+            case 7:
+                showVibegramProfilePreview();
+                break;
+            case 8:
+                AlertDialog.Builder confirm = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+                confirm.setTitle("Reset local preview?");
+                confirm.setMessage("Only the VibeGram preview, automation rules and quick reply for this profile will be cleared.");
+                confirm.setNegativeButton("Cancel", null);
+                confirm.setPositiveButton("Reset", (d, w) -> {
+                    if (getParentActivity() == null) return;
+                    SharedPreferences.Editor editor = prefs.edit();
+                    for (String field : new String[]{"premium", "verified", "major", "organization", "gifts", "usernames", "number", "reply", "rules"}) {
+                        editor.remove(vibegramPreviewKey(field));
+                    }
+                    editor.apply();
+                    refreshVibegramProfileRow();
+                    Toast.makeText(getParentActivity(), "Local preview reset", Toast.LENGTH_SHORT).show();
+                    AndroidUtilities.runOnUIThread(() -> showVibegramProfileEditor(), 250);
+                });
+                showDialog(confirm.create(), true, null);
+                break;
+            case 9:
+                showVibegramRuleMenu();
+                break;
+            case 10:
+                showVibegramCollectibleLink();
+                break;
+            case 12:
+                showVibegramProfileGiftGallery();
+                break;
+        }
     }
 
     private void editVibegramPreviewField(String field, String title, int maxLength) {
@@ -13537,6 +13569,39 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         for (int i = 0; i < pending.size(); i++) handler.postDelayed(pending.get(i), delays.get(i));
     }
 
+    private void showVibegramProfileGiftGallery() {
+        if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null) return;
+        java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
+        String saved = vibegramProfilePreviewPrefs().getString(vibegramPreviewKey("gifts"), "");
+        for (String part : saved.split("[\\s,;]+")) {
+            String url = vibegramCollectibleUrl(part);
+            if (url != null) urls.add(url);
+            if (urls.size() >= 10) break;
+        }
+        if (urls.isEmpty()) {
+            Toast.makeText(getParentActivity(), "Save one or more valid t.me/nft/Name-123 links first.", Toast.LENGTH_LONG).show();
+            editVibegramPreviewField("gifts", "Gift links (local preview)", 160);
+            return;
+        }
+        LinearLayout layout = vibegramRuleLayout();
+        LinearLayout cards = new LinearLayout(getParentActivity());
+        cards.setOrientation(LinearLayout.VERTICAL);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(getParentActivity());
+        scroll.addView(cards);
+        layout.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 360));
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle("VibeGram · Local gift gallery");
+        builder.setMessage("LOCAL PREVIEW — not owned or received gifts.");
+        builder.setView(layout);
+        builder.setPositiveButton("Close", null);
+        AlertDialog dialog = builder.create();
+        java.util.ArrayList<Integer> requests = new java.util.ArrayList<>();
+        if (showDialog(dialog, d -> {
+            for (Integer id : requests) ConnectionsManager.getInstance(currentAccount).cancelRequest(id, true);
+        }) == null) return;
+        for (String url : urls) addVibegramGiftPreviewCard(cards, dialog, url, requests);
+    }
+
     private void showVibegramProfilePreview() {
         if (getParentActivity() == null || userId == 0) {
             return;
@@ -13549,6 +13614,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (prefs.getBoolean(vibegramPreviewKey("verified"), false)) {
             preview.append("\n[DEMO] ✓ Verification");
         }
+        if (prefs.getBoolean(vibegramPreviewKey("major"), false)) preview.append("\n[DEMO] ✦ Major");
         String[] fields = {"organization", "gifts", "usernames", "number"};
         String[] labels = {"Organization", "Gifts", "Usernames", "Collectible number"};
         for (int i = 0; i < fields.length; i++) {

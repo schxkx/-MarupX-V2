@@ -166,6 +166,10 @@ android {
             cmake {
                 version '3.22.1'
                 arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+                def nativeCache = System.getenv('VIBEGRAM_CCACHE')
+                if (nativeCache) {
+                    arguments "-DCMAKE_C_COMPILER_LAUNCHER=${nativeCache}", "-DCMAKE_CXX_COMPILER_LAUNCHER=${nativeCache}"
+                }
                 targets 'tmessages.49', 'twidget'
             }
         }

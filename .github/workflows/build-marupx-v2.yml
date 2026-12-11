@@ -29,6 +29,18 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           cache-disabled: true
+      # Cache downloaded dependencies only. The full Gradle user-home cache may
+      # contain outputs generated with Telegram/Firebase credentials.
+      - name: Restore Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2/files-2.1
+            ~/.gradle/caches/modules-2/metadata-*
+          key: ${{ runner.os }}-vibegram-deps-v1-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', '**/libs.versions.toml', '**/gradle.lockfile') }}
+          restore-keys: |
+            ${{ runner.os }}-vibegram-deps-v1-
       - name: Install Android SDK
         shell: bash
         run: |
@@ -62,6 +74,26 @@ jobs:
           set -o pipefail
           "$manager" --sdk_root="$sdk_root" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
           printf 'sdk.dir=%s\n' "$sdk_root" > local.properties
+      # Only native compiler objects are cached, never project build directories.
+      - name: Restore native compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-vibegram-native-v1-ndk27.2-cmake3.22-arm64-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-vibegram-native-v1-ndk27.2-cmake3.22-arm64-
+      - name: Prepare optional native compiler cache
+        shell: bash
+        run: |
+          if ! command -v ccache >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y ccache || echo "ccache unavailable; continuing without native cache"
+          fi
+          if command -v ccache >/dev/null 2>&1; then
+            echo "VIBEGRAM_CCACHE=$(command -v ccache)" >> "$GITHUB_ENV"
+            echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+            echo "CCACHE_MAXSIZE=2G" >> "$GITHUB_ENV"
+            echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+          fi
       - name: Configure VibeGram test application
         env:
           API_ID: ${{ secrets.TELEGRAM_API_ID }}
@@ -80,7 +112,8 @@ jobs:
             -PRELEASE_STORE_PASSWORD=android \
             -PRELEASE_KEY_PASSWORD=android \
             -PRELEASE_KEY_ALIAS=vibegram-test \
-            --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" --stacktrace
+            --max-workers=2 --no-build-cache -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" --stacktrace
+          if command -v ccache >/dev/null 2>&1 && [[ -n "${VIBEGRAM_CCACHE:-}" ]]; then ccache --show-stats || true; fi
       - name: Verify APK package and signature
         run: |
           mapfile -t apks < <(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk')
