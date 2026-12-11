@@ -13316,6 +13316,113 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         showDialog(builder.create());
     }
 
+    private TextView vibegramGiftCardText(Context context, String value, int size, int color, int gravity) {
+        TextView view = new TextView(context);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setGravity(gravity);
+        return view;
+    }
+
+    private void addVibegramGiftPreviewCard(LinearLayout results, AlertDialog preview, String url,
+                                           java.util.ArrayList<Integer> requests) {
+        if (getParentActivity() == null || !preview.isShowing()) return;
+        Context context = getParentActivity();
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int padding = AndroidUtilities.dp(12);
+        card.setPadding(padding, padding, padding, padding);
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xFF24262C);
+        background.setCornerRadius(AndroidUtilities.dp(18));
+        card.setBackground(background);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
+        params.topMargin = AndroidUtilities.dp(10);
+        results.addView(card, params);
+        TextView tag = vibegramGiftCardText(context, "n.i.c.h.t", 13, 0xFFFFFFFF, Gravity.RIGHT);
+        tag.setTypeface(AndroidUtilities.bold());
+        card.addView(tag);
+        TextView notice = vibegramGiftCardText(context, "LOCAL PREVIEW · NO TRANSFER", 12, 0xFFFFFFFF, Gravity.CENTER);
+        notice.setTypeface(AndroidUtilities.bold());
+        GradientDrawable labelBackground = new GradientDrawable();
+        labelBackground.setColor(0xFF202124);
+        labelBackground.setCornerRadius(AndroidUtilities.dp(8));
+        notice.setBackground(labelBackground);
+        notice.setPadding(padding, AndroidUtilities.dp(6), padding, AndroidUtilities.dp(6));
+        card.addView(notice);
+        BackupImageView model = new BackupImageView(context);
+        model.setAspectFit(true);
+        model.getImageReceiver().setCurrentAccount(currentAccount);
+        card.addView(model, LayoutHelper.createLinear(144, 144, Gravity.CENTER, 0, 8, 0, 8));
+        TextView title = vibegramGiftCardText(context, "Loading collectible…", 18, 0xFFFFFFFF, Gravity.CENTER);
+        title.setTypeface(AndroidUtilities.bold());
+        card.addView(title);
+        TextView details = vibegramGiftCardText(context, "", 14, 0xFFFFFFFF, Gravity.CENTER);
+        card.addView(details);
+        BackupImageView symbol = new BackupImageView(context);
+        symbol.setAspectFit(true);
+        symbol.getImageReceiver().setCurrentAccount(currentAccount);
+        symbol.setVisibility(View.GONE);
+        card.addView(symbol, LayoutHelper.createLinear(42, 42, Gravity.CENTER, 0, 4, 0, 4));
+        android.widget.Button open = new android.widget.Button(context);
+        open.setText("View original collectible");
+        open.setContentDescription("Open original collectible details, not a transfer");
+        card.addView(open, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        open.setOnClickListener(v -> {
+            preview.dismiss();
+            AndroidUtilities.runOnUIThread(() -> {
+                if (getParentActivity() != null) Browser.openUrl(getParentActivity(), url);
+            });
+        });
+        TL_stars.getUniqueStarGift request = new TL_stars.getUniqueStarGift();
+        request.slug = url.substring(url.lastIndexOf('/') + 1);
+        int requestId = ConnectionsManager.getInstance(currentAccount).sendRequest(request, (response, error) ->
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!preview.isShowing() || getParentActivity() == null) return;
+                    if (error != null || !(response instanceof TL_stars.TL_payments_uniqueStarGift)) {
+                        title.setText("Collectible unavailable");
+                        model.setVisibility(View.GONE);
+                        return;
+                    }
+                    TL_stars.StarGift gift = ((TL_stars.TL_payments_uniqueStarGift) response).gift;
+                    if (!(gift instanceof TL_stars.TL_starGiftUnique)) {
+                        title.setText("Collectible unavailable");
+                        model.setVisibility(View.GONE);
+                        return;
+                    }
+                    title.setText(gift.title + " #" + gift.num);
+                    org.telegram.ui.Stars.StarsIntroActivity.setGiftImage(model.getImageReceiver(), gift, 160);
+                    StringBuilder attributes = new StringBuilder();
+                    for (TL_stars.StarGiftAttribute attr : gift.attributes) {
+                        if (attr instanceof TL_stars.starGiftAttributeModel) {
+                            attributes.append("\nModel: ").append(attr.name);
+                        } else if (attr instanceof TL_stars.starGiftAttributeBackdrop) {
+                            TL_stars.starGiftAttributeBackdrop backdrop = (TL_stars.starGiftAttributeBackdrop) attr;
+                            attributes.append("\nBackground: ").append(attr.name);
+                            GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                                    new int[]{backdrop.center_color | 0xFF000000, backdrop.edge_color | 0xFF000000});
+                            gradient.setCornerRadius(AndroidUtilities.dp(18));
+                            card.setBackground(gradient);
+                        } else if (attr instanceof TL_stars.starGiftAttributePattern) {
+                            attributes.append("\nSymbol: ").append(attr.name);
+                            TL_stars.starGiftAttributePattern pattern = (TL_stars.starGiftAttributePattern) attr;
+                            if (pattern.document != null) {
+                                symbol.setVisibility(View.VISIBLE);
+                                org.telegram.ui.Stars.StarsIntroActivity.setGiftImage(symbol.getImageReceiver(), pattern.document, 64);
+                            }
+                        }
+                    }
+                    details.setText(attributes.toString().trim());
+                    // Text stays legible even on a bright collectible background.
+                    details.setBackgroundColor(0xB0202124);
+                    title.setBackgroundColor(0xB0202124);
+                    tag.setBackgroundColor(0xB0202124);
+                }));
+        requests.add(requestId);
+    }
+
     private void renderVibegramRuleTest(String phrase, boolean incoming) {
         if (getParentActivity() == null) return;
         LinearLayout layout = vibegramRuleLayout();
@@ -13336,6 +13443,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         org.json.JSONArray rules = vibegramReadRules();
         java.util.ArrayList<Runnable> pending = new java.util.ArrayList<>();
         java.util.ArrayList<Long> delays = new java.util.ArrayList<>();
+        java.util.ArrayList<Integer> giftRequests = new java.util.ArrayList<>();
         for (int i = 0; i < rules.length(); i++) {
             org.json.JSONObject rule = rules.optJSONObject(i);
             if (rule == null) continue;
@@ -13350,16 +13458,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     transcript.append("\n\n[DEMO] " + label + ": " + output + "\nNo real transaction or message.");
                     final String url = "nft".equals(rule.optString("kind")) ? vibegramCollectibleUrl(output) : null;
                     if (url != null && getParentActivity() != null) {
-                        android.widget.Button viewGift = new android.widget.Button(getParentActivity());
-                        viewGift.setText("View original collectible · " + url.substring(url.lastIndexOf('/') + 1));
-                        viewGift.setContentDescription("Open original Telegram collectible, not a transfer");
-                        results.addView(viewGift, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-                        viewGift.setOnClickListener(v -> {
-                            preview.dismiss();
-                            AndroidUtilities.runOnUIThread(() -> {
-                                if (getParentActivity() != null) Browser.openUrl(getParentActivity(), url);
-                            });
-                        });
+                        addVibegramGiftPreviewCard(results, preview, url, giftRequests);
                     }
                 }
             };
@@ -13371,6 +13470,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
         if (showDialog(preview, d -> {
             for (Runnable task : pending) handler.removeCallbacks(task);
+            for (Integer requestId : giftRequests) ConnectionsManager.getInstance(currentAccount).cancelRequest(requestId, true);
         }) == null) return;
         for (int i = 0; i < pending.size(); i++) handler.postDelayed(pending.get(i), delays.get(i));
     }
