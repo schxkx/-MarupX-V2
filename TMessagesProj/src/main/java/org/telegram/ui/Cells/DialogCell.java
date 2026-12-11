@@ -5760,6 +5760,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     public void updateMessageThumbs() {
+        if (org.telegram.messenger.VibeGramAdvanced.enabled("hide_chat_thumbs")) {
+            thumbsCount = 0;
+            hasVideoThumb = false;
+            return;
+        }
         if (message == null) {
             return;
         }
