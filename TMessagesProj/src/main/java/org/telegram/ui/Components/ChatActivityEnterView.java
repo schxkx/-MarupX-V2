@@ -17009,6 +17009,20 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
 
             public void onGifSelected(View view, Object gif, String query, Object parent, boolean notify, int scheduleDate, int scheduleRepeatPeriod, MediaController.PhotoEntry entry, boolean invertMedia) {
+                if (org.telegram.messenger.VibeGramAdvanced.enabled("gif_confirm") && parentActivity != null && scheduleDate == 0) {
+                    final long peer = dialog_id;
+                    final ChatActivity fragment = parentFragment;
+                    new AlertDialog.Builder(parentActivity, resourcesProvider)
+                        .setTitle("GIF senden?").setMessage("Dieses GIF an den aktuellen Chat senden?")
+                        .setNegativeButton("Abbrechen", null)
+                        .setPositiveButton("Senden", (d, w) -> {
+                            if (parentActivity != null && dialog_id == peer && parentFragment == fragment) sendVibegramGif(view, gif, query, parent, notify, scheduleDate, scheduleRepeatPeriod, entry, invertMedia);
+                        }).show();
+                    return;
+                }
+                sendVibegramGif(view, gif, query, parent, notify, scheduleDate, scheduleRepeatPeriod, entry, invertMedia);
+            }
+            private void sendVibegramGif(View view, Object gif, String query, Object parent, boolean notify, int scheduleDate, int scheduleRepeatPeriod, MediaController.PhotoEntry entry, boolean invertMedia) {
                 if (replyingQuote != null && parentFragment != null && replyingQuote.outdated) {
                     parentFragment.showQuoteMessageUpdate();
                     return;
@@ -17356,6 +17370,21 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     @Override
     public void onStickerSelected(TLRPC.Document sticker, String query, Object parent, MessageObject.SendAnimationData sendAnimationData, boolean clearsInputField, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
+        if (isLiveComment) return;
+        if (org.telegram.messenger.VibeGramAdvanced.enabled("sticker_confirm") && parentActivity != null && scheduleDate == 0) {
+            final long peer = dialog_id;
+            final ChatActivity fragment = parentFragment;
+            new AlertDialog.Builder(parentActivity, resourcesProvider)
+                    .setTitle("Sticker senden?").setMessage("Diesen Sticker an den aktuellen Chat senden?")
+                    .setNegativeButton("Abbrechen", null)
+                    .setPositiveButton("Senden", (d, w) -> {
+                        if (parentActivity != null && dialog_id == peer && parentFragment == fragment) sendVibegramSticker(sticker, query, parent, sendAnimationData, clearsInputField, notify, scheduleDate, scheduleRepeatPeriod);
+                    }).show();
+            return;
+        }
+        sendVibegramSticker(sticker, query, parent, sendAnimationData, clearsInputField, notify, scheduleDate, scheduleRepeatPeriod);
+    }
+    private void sendVibegramSticker(TLRPC.Document sticker, String query, Object parent, MessageObject.SendAnimationData sendAnimationData, boolean clearsInputField, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
         if (isLiveComment) return;
         if (replyingQuote != null && parentFragment != null && replyingQuote.outdated) {
             parentFragment.showQuoteMessageUpdate();
