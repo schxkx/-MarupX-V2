@@ -36,7 +36,7 @@ import java.util.Date;
 
 public final class VibeGramSpecialsActivity extends UniversalFragment {
     private static final int ANIMATION=1, MUSIC=2, ANALYTICS=3, VOICE=4, GIF=5, SHOWCASE=6, THEMES=7, EDIT_THEME=8;
-    private static final int PICK_WAV=28740, PICK_IMAGE=28741, PICK_VIDEO=28742;
+    private static final int PICK_WAV=28740, PICK_IMAGE=28741, PICK_VIDEO=28742, LIVE_VOICE=9;
     private int voiceEffect;
     private boolean closed;
     private static SharedPreferences prefs() {
@@ -54,6 +54,7 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
         items.add(UItem.asHeader("Chat und Medien"));
         items.add(UItem.asCheck(ANALYTICS,"Chat Analytics im Chatmenü").setChecked(enabled(uid(),"analytics")));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(VOICE,R.drawable.msg_calls_regular,"Voice Changer","Eigene PCM-WAV-Datei umwandeln"));
+        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(LIVE_VOICE,R.drawable.msg_calls_regular,"Voice Changer · Mikrofon",org.telegram.messenger.VibeGramVoiceEffects.title(org.telegram.messenger.VibeGramVoiceEffects.selected(uid()))));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(GIF,R.drawable.msg_gallery,"GIF Studio","Bild, Video oder Orbit als GIF"));
         items.add(UItem.asHeader("Themes"));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(THEMES,R.drawable.msg_background,"Theme Browser","Nativer Telegram-Theme-Katalog"));
@@ -67,6 +68,7 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
             case MUSIC: toggle("music"); break;
             case ANALYTICS: toggle("analytics"); break;
             case VOICE: chooseVoice(); break;
+            case LIVE_VOICE: chooseLiveVoice(); break;
             case GIF: chooseGif(); break;
             case SHOWCASE: {
                 Bundle b=new Bundle(); b.putLong("user_id",uid()); b.putBoolean("my_profile",true);
@@ -92,6 +94,14 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
                 if(i<3)e.putInt(uid()+"_style",i);
                 e.apply();listView.adapter.update(true);
             }).show();
+    }
+    private void chooseLiveVoice() {
+        if(uid()==0)return;
+        new AlertDialog.Builder(getParentActivity()).setTitle("Voice Changer · neue Sprachnachrichten")
+                .setItems(new CharSequence[]{"Original","Roboter","Radio","Warm"},(d,i)->{
+                    org.telegram.messenger.VibeGramVoiceEffects.set(uid(),i);
+                    listView.adapter.update(true);
+                }).show();
     }
     private void chooseVoice() {
         new AlertDialog.Builder(getParentActivity()).setTitle("Voice Changer · eigene WAV-Aufnahme")
