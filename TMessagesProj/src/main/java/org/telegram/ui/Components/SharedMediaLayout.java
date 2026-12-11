@@ -6795,7 +6795,20 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         boolean hasEditBotPreviews = user != null && user.bot && user.bot_has_main_app && user.bot_can_edit;
         boolean hasBotPreviews = user != null && user.bot && !user.bot_can_edit && (userInfo != null && userInfo.bot_info != null && userInfo.bot_info.has_preview_medias) && !hasEditBotPreviews;
         boolean hasStories = (DialogObject.isUserDialog(dialog_id) || DialogObject.isChatDialog(dialog_id)) && !DialogObject.isEncryptedDialog(dialog_id) && (userInfo != null && userInfo.stories_pinned_available || info != null && info.stories_pinned_available || isStoriesView()) && includeStories();
-        boolean hasGifts = giftsContainer != null && (userInfo != null && userInfo.stargifts_count > 0 || info != null && info.stargifts_count > 0);
+        boolean hasLocalGifts = false;
+        if (profileActivity != null && dialog_id > 0 &&
+                dialog_id == UserConfig.getInstance(profileActivity.getCurrentAccount()).getClientUserId()) {
+            String previews = getContext().getSharedPreferences(
+                    "vibegram_profile_preview_" + dialog_id, Context.MODE_PRIVATE)
+                    .getString(dialog_id + "_gifts", "");
+            for (String part : previews.split("[\\s,;]+")) {
+                if (part.matches("(?i)(https://)?t\\.me/nft/[a-z0-9_]+-[0-9]+")) {
+                    hasLocalGifts = true;
+                    break;
+                }
+            }
+        }
+        boolean hasGifts = giftsContainer != null && (hasLocalGifts || userInfo != null && userInfo.stargifts_count > 0 || info != null && info.stargifts_count > 0);
         final TLRPC.ProfileTab main_tab = info != null ? info.main_tab : userInfo != null ? userInfo.main_tab : null;
         int changed = 0;
         if (wasReordering != scrollSlidingTextTabStrip.isReordering()) {
