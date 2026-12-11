@@ -458,7 +458,7 @@ public class ConnectionsManager extends BaseController {
                         error = new TLRPC.TL_error();
                         error.code = errorCode;
                         error.text = errorText;
-                        if (BuildVars.LOGS_ENABLED && error.code != -2000) {
+                        if (BuildVars.LOGS_ENABLED && error.code != -2000 && !(object instanceof VibeGramBotAuthorization)) {
                             FileLog.e(object + " got error " + error.code + " " + error.text);
                         }
                     }
@@ -468,7 +468,7 @@ public class ConnectionsManager extends BaseController {
                         final long delta = Math.max(0, (System.currentTimeMillis() - finalStartRequestTime) - ping_time);
                         DefaultBandwidthMeter.getSingletonInstance(ApplicationLoader.applicationContext).onTransfer(size, delta);
                     }
-                    if (BuildVars.DEBUG_PRIVATE_VERSION && !getUserConfig().isClientActivated() && error != null && error.code == 400 && Objects.equals(error.text, "CONNECTION_NOT_INITED")) {
+                    if (!(object instanceof VibeGramBotAuthorization) && BuildVars.DEBUG_PRIVATE_VERSION && !getUserConfig().isClientActivated() && error != null && error.code == 400 && Objects.equals(error.text, "CONNECTION_NOT_INITED")) {
                         if (BuildVars.LOGS_ENABLED) {
                             FileLog.d("Cleanup keys for " + currentAccount + " because of CONNECTION_NOT_INITED");
                         }
@@ -479,7 +479,7 @@ public class ConnectionsManager extends BaseController {
                     if (resp != null) {
                         resp.networkType = networkType;
                     }
-                    if (BuildVars.LOGS_ENABLED) {
+                    if (BuildVars.LOGS_ENABLED && !(object instanceof VibeGramBotAuthorization)) {
                         FileLog.d("java received " + resp + (error != null ? " error = " + error : "") + " messageId = 0x" + Long.toHexString(requestMsgId));
                         FileLog.dumpResponseAndRequest(currentAccount, object, resp, error, requestMsgId, finalStartRequestTime, requestToken);
                     }

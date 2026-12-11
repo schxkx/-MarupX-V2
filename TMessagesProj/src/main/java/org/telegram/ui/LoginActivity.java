@@ -1684,6 +1684,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     private boolean pendingSwitchingAccount;
 
     private void onAuthSuccess(TLRPC.TL_auth_authorization res, boolean afterSignup) {
+        initializeAuthorizedAccount(currentAccount, res, syncContacts, afterSignup);
+        needFinishActivity(afterSignup, res.setup_password_required, res.otherwise_relogin_days);
+    }
+
+    static void initializeAuthorizedAccount(int currentAccount, TLRPC.TL_auth_authorization res, boolean syncContacts, boolean afterSignup) {
         MessagesController.getInstance(currentAccount).cleanup();
         ConnectionsManager.getInstance(currentAccount).setUserId(res.user.id);
         UserConfig.getInstance(currentAccount).clearConfig();
@@ -1696,8 +1701,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         users.add(res.user);
         MessagesStorage.getInstance(currentAccount).putUsersAndChats(users, null, true, true);
         MessagesController.getInstance(currentAccount).putUser(res.user, false);
-        ContactsController.getInstance(currentAccount).checkAppAccount();
-        MessagesController.getInstance(currentAccount).checkPromoInfo(true);
+        if (!res.user.bot) {
+            ContactsController.getInstance(currentAccount).checkAppAccount();
+            MessagesController.getInstance(currentAccount).checkPromoInfo(true);
+        }
         ConnectionsManager.getInstance(currentAccount).updateDcSettings();
         SimBindController.getInstance(currentAccount).onLogin();
         MessagesController.getInstance(currentAccount).loadAppConfig();
@@ -1715,7 +1722,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
         MediaDataController.getInstance(currentAccount).loadStickersByEmojiOrName(AndroidUtilities.STICKERS_PLACEHOLDER_PACK_NAME, false, true);
 
-        needFinishActivity(afterSignup, res.setup_password_required, res.otherwise_relogin_days);
     }
 
     private void fillNextCodeParams(Bundle params, TL_account.sentEmailCode res) {

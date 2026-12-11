@@ -8795,6 +8795,15 @@ public class Theme {
                 || key_chat_stickerReplyLine == key || key_chat_stickerReplyNameText == key || key_chat_stickerReplyMessageText == key)) {
             return 0xffffffff;
         }
+        // Only the active built-in theme receives the VibeGram palette. Per-chat resources,
+        // imported themes, service text over media, and animation colors retain native handling.
+        if (currentColors == Theme.currentColors && currentTheme != null && currentTheme.pathToFile == null && currentTheme.assetName != null) {
+            final int brandedColor = VibeGramPalette.get(key, currentTheme.isDark());
+            if (brandedColor != 0) {
+                if (isDefault != null) isDefault[0] = false;
+                return brandedColor;
+            }
+        }
         if (currentTheme == defaultTheme) {
             boolean useDefault;
             if (isMyMessagesBubbles(key)) {

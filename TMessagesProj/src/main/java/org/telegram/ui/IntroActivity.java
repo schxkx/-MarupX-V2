@@ -71,6 +71,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     private TextView switchLanguageTextView;
     private GradientDrawable startMessagingButtonBackground;
     private TextView startMessagingButton;
+    private TextView botLoginButton;
     private FrameLayout frameContainerView;
 
     private RLottieDrawable darkThemeDrawable;
@@ -116,10 +117,13 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 bottomPages.layout(x, y, x + bottomPages.getMeasuredWidth(), y + bottomPages.getMeasuredHeight());
                 viewPager.layout(0, 0, viewPager.getMeasuredWidth(), viewPager.getMeasuredHeight());
 
-                y = oneFourth * 3 + (oneFourth - startMessagingButton.getMeasuredHeight()) / 2;
+                y = Math.max(dp(0), bottom - top - dp(138));
                 x = (getMeasuredWidth() - startMessagingButton.getMeasuredWidth()) / 2;
                 startMessagingButton.layout(x, y, x + startMessagingButton.getMeasuredWidth(), y + startMessagingButton.getMeasuredHeight());
-                y -= dp(30);
+                y += startMessagingButton.getMeasuredHeight() + dp(8);
+                x = (getMeasuredWidth() - botLoginButton.getMeasuredWidth()) / 2;
+                botLoginButton.layout(x, y, x + botLoginButton.getMeasuredWidth(), y + botLoginButton.getMeasuredHeight());
+                y += botLoginButton.getMeasuredHeight() + dp(4) + switchLanguageTextView.getMeasuredHeight();
                 x = (getMeasuredWidth() - switchLanguageTextView.getMeasuredWidth()) / 2;
                 switchLanguageTextView.layout(x, y - switchLanguageTextView.getMeasuredHeight(), x + switchLanguageTextView.getMeasuredWidth(), y);
 
@@ -232,6 +236,19 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             presentFragment(new LoginActivity().setIntroView(frameContainerView, startMessagingButton), true);
             destroyed = true;
         });
+
+        botLoginButton = new TextView(context);
+        botLoginButton.setText("Bot Login");
+        botLoginButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        botLoginButton.setTypeface(AndroidUtilities.bold());
+        botLoginButton.setGravity(Gravity.CENTER);
+        botLoginButton.setOnClickListener(v -> {
+            if (startPressed || UserConfig.getInstance(currentAccount).isClientActivated()) return;
+            VibeGramBotLoginActivity screen = new VibeGramBotLoginActivity();
+            screen.setCurrentAccount(currentAccount);
+            presentFragment(screen);
+        });
+        frameContainerView.addView(botLoginButton, LayoutHelper.createFrame(260, 42, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
 
         bottomPages = new BottomPagesView(context, viewPager, INTRO_PAGE_COUNT);
         bottomPages.setColor(Theme.key_windowBackgroundWhiteGrayText, Theme.key_windowBackgroundWhiteBlueText4);
@@ -397,11 +414,11 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     }
 
     private static int introLogoSize(int width, int height) {
-        return Math.max(1, Math.min(dp(220), Math.min(width - dp(48), height * 3 / 4 - dp(112))));
+        return Math.max(1, Math.min(dp(220), Math.min(width - dp(48), height - dp(258))));
     }
 
     private static int introBrandTop(int height, int logoSize) {
-        return Math.max(0, (height * 3 / 4 - logoSize - dp(74)) / 2);
+        return Math.max(0, (height - dp(160) - logoSize - dp(74)) / 2);
     }
 
     private class IntroAdapter extends PagerAdapter {
@@ -498,6 +515,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         switchLanguageTextView.setTextColor(accent);
         startMessagingButton.setTextColor(Color.WHITE);
+        if (botLoginButton != null) {
+            botLoginButton.setTextColor(accent);
+            botLoginButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(21), Color.TRANSPARENT, dark ? 0x2263D6CC : 0x16087F79));
+        }
         if (darkThemeDrawable != null) {
             darkThemeDrawable.setColorFilter(new PorterDuffColorFilter(accent, PorterDuff.Mode.SRC_IN));
         }
