@@ -635,6 +635,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int channelDividerRow;
     private int numberSectionRow;
     private int numberRow;
+    private int vibegramLocalProfileRow = -1;
     public int birthdayRow;
     private int setUsernameRow;
     private int bioRow;
@@ -4772,7 +4773,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return;
             }
             listView.stopScroll();
-            if (position == affiliateRow) {
+            if (position >= 0 && position == vibegramLocalProfileRow) {
+                showVibegramProfileEditor();
+            } else if (position == affiliateRow) {
                 TLRPC.User user = getMessagesController().getUser(userId);
                 if (userInfo != null && userInfo.starref_program != null) {
                     final long selfId = getUserConfig().getClientUserId();
@@ -11504,6 +11507,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         setAvatarSectionRow = -1;
         numberSectionRow = -1;
         numberRow = -1;
+        vibegramLocalProfileRow = -1;
         birthdayRow = -1;
         setUsernameRow = -1;
         bioRow = -1;
@@ -11676,6 +11680,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 numberRow = rowCount++;
                 setUsernameRow = rowCount++;
                 bioRow = rowCount++;
+                if (currentEncryptedChat == null) vibegramLocalProfileRow = rowCount++;
 
                 settingsSectionRow = rowCount++;
 
@@ -11787,6 +11792,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (isBot && user != null && user.bot_has_main_app) {
                     botAppRow = rowCount++;
                 }
+                if (currentEncryptedChat == null && user != null) vibegramLocalProfileRow = rowCount++;
                 infoEndRow = rowCount - 1;
                 infoSectionRow = rowCount++;
 
@@ -13007,6 +13013,48 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return userId + "_" + field;
     }
 
+    // The local values have their own visibly marked row; never overwrite Telegram identity fields.
+    private String vibegramProfileRowText() {
+        if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null) {
+            return "Lokale Vorschau nicht verfügbar";
+        }
+        SharedPreferences prefs = vibegramProfilePreviewPrefs();
+        StringBuilder values = new StringBuilder("VibeGram · Lokale Profilvorschau\nKeine offiziellen Abzeichen oder Kontodaten");
+        boolean premium = prefs.getBoolean(vibegramPreviewKey("premium"), false);
+        boolean verified = prefs.getBoolean(vibegramPreviewKey("verified"), false);
+        if (premium) values.append("\n\n★ Premium (Vorschau)");
+        if (verified) values.append("\n✓ Verifizierung (Vorschau)");
+        String[] keys = {"organization", "usernames", "number", "gifts"};
+        String[] labels = {"Organisation", "Benutzername", "Sammlernummer", "Geschenke"};
+        boolean hasValues = premium || verified;
+        for (int i = 0; i < keys.length; i++) {
+            String value = prefs.getString(vibegramPreviewKey(keys[i]), "");
+            if (!TextUtils.isEmpty(value)) {
+                values.append("\n\n").append(labels[i]).append(" (Vorschau): ").append(value);
+                hasValues = true;
+            }
+        }
+        if (!hasValues) values.append("\n\nKeine lokalen Änderungen gespeichert.");
+        return values.append("\n\nTippen zum Bearbeiten").toString();
+    }
+
+    private void refreshVibegramProfileRow() {
+        if (getParentActivity() == null || listAdapter == null || listView == null || vibegramLocalProfileRow < 0) return;
+        if (listView.isInLayout() || listView.isComputingLayout()) {
+            listView.post(() -> {
+                if (getParentActivity() != null && listAdapter != null && vibegramLocalProfileRow >= 0) {
+                    lastMeasuredContentWidth = 0;
+                    listAdapter.notifyItemChanged(vibegramLocalProfileRow);
+                    if (fragmentView != null) fragmentView.requestLayout();
+                }
+            });
+            return;
+        }
+        lastMeasuredContentWidth = 0;
+        listAdapter.notifyItemChanged(vibegramLocalProfileRow);
+        if (fragmentView != null) fragmentView.requestLayout();
+    }
+
     private void showVibegramProfileEditor() {
         if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null) {
             return;
@@ -13037,6 +13085,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case 1:
                     String key = vibegramPreviewKey(which == 0 ? "premium" : "verified");
                     prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
+                    refreshVibegramProfileRow();
                     Toast.makeText(getParentActivity(), "Local preview updated", Toast.LENGTH_SHORT).show();
                     showVibegramProfileEditor();
                     break;
@@ -13070,6 +13119,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             editor.remove(vibegramPreviewKey(field));
                         }
                         editor.apply();
+                        refreshVibegramProfileRow();
                         Toast.makeText(getParentActivity(), "Local preview reset", Toast.LENGTH_SHORT).show();
                         AndroidUtilities.runOnUIThread(() -> showVibegramProfileEditor(), 250);
                     });
@@ -13119,6 +13169,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 prefs.edit().putString(key, value).apply();
             }
             if (getParentActivity() != null) {
+                refreshVibegramProfileRow();
                 Toast.makeText(getParentActivity(), "Saved locally", Toast.LENGTH_SHORT).show();
                 AndroidUtilities.runOnUIThread(() -> showVibegramProfileEditor(), 250);
             }
@@ -14507,7 +14558,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 VIEW_TYPE_TEXT_DETAIL_MULTILINE_2 = 30,
                 VIEW_TYPE_EMPTY2 = 31,
                 VIEW_TYPE_TEXT2 = 32,
-                VIEW_TYPE_LINKED_COMMUNITY = 33
+                VIEW_TYPE_LINKED_COMMUNITY = 33,
+                VIEW_TYPE_VIBEGRAM_LOCAL_PROFILE = 34
                         ;
 
         private Context mContext;
@@ -14520,6 +14572,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
             View view;
             switch (viewType) {
+                case VIEW_TYPE_VIBEGRAM_LOCAL_PROFILE: {
+                    TextView local = new TextView(mContext);
+                    local.setTextSize(15);
+                    local.setPadding(dp(18), dp(12), dp(18), dp(12));
+                    local.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                    view = local;
+                    break;
+                }
                 case VIEW_TYPE_HEADER: {
                     view = new HeaderCell(mContext, 18, resourcesProvider);
                     break;
@@ -14817,6 +14877,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             switch (holder.getItemViewType()) {
+                case VIEW_TYPE_VIBEGRAM_LOCAL_PROFILE:
+                    TextView local = (TextView) holder.itemView;
+                    local.setText(vibegramProfileRowText());
+                    local.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                    break;
                 case VIEW_TYPE_HEADER:
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == infoHeaderRow) {
@@ -15699,6 +15764,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
+            if (holder.getItemViewType() == VIEW_TYPE_VIBEGRAM_LOCAL_PROFILE) return true;
             if (notificationRow != -1) {
                 int position = holder.getAdapterPosition();
                 return position == notificationRow || position == numberRow || position == privacyRow ||
@@ -15734,6 +15800,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public int getItemViewType(int position) {
+            if (position >= 0 && position == vibegramLocalProfileRow) return VIEW_TYPE_VIBEGRAM_LOCAL_PROFILE;
             if (position == infoHeaderRow || position == membersHeaderRow || position == settingsSectionRow2 ||
                     position == numberSectionRow || position == helpHeaderRow || position == debugHeaderRow || position == botPermissionsHeader) {
                 return VIEW_TYPE_HEADER;
@@ -17162,6 +17229,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, unofficialSecurityRiskDividerRow, sparseIntArray);
             put(++pointer, linkedCommunityRow, sparseIntArray);
             put(++pointer, linkedCommunityDividerRow, sparseIntArray);
+            put(++pointer, vibegramLocalProfileRow, sparseIntArray);
         }
 
         private void put(int id, int position, SparseIntArray sparseIntArray) {
