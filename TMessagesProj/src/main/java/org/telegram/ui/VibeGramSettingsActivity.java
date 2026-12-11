@@ -1,7 +1,5 @@
 package org.telegram.ui;
 
-import static org.telegram.messenger.LocaleController.getString;
-
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -31,9 +29,6 @@ import java.util.HashSet;
 
 /** Native entry point for VibeGram's own settings. */
 public final class VibeGramSettingsActivity extends UniversalFragment {
-    private static final int CHAT = 1;
-    private static final int PRIVACY = 2;
-    private static final int POWER = 3;
     private static final int PLUGINS = 4;
     private static final int LARP_TOOLS = 5;
 
@@ -58,11 +53,6 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        items.add(UItem.asHeader("VibeGram"));
-        items.add(MenuRow.Factory.of(CHAT, R.drawable.msg_customize, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
-        items.add(MenuRow.Factory.of(PRIVACY, R.drawable.msg2_policy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
-        items.add(MenuRow.Factory.of(POWER, R.drawable.msg2_battery, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
-        items.add(UItem.asShadow(null));
         items.add(UItem.asHeader("Erweiterungen"));
         items.add(MenuRow.Factory.of(PLUGINS, R.drawable.msg_permissions, "Plugins", "Lokale Plugins und Berechtigungen"));
         items.add(MenuRow.Factory.of(LARP_TOOLS, R.drawable.msg2_folder, "VibeGram Tools", "Profil, NFT und Automatisierung"));
@@ -73,15 +63,6 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     protected void onClick(UItem item, View view, int position, float x, float y) {
         final BaseFragment destination;
         switch (item.id) {
-            case CHAT:
-                destination = new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC);
-                break;
-            case PRIVACY:
-                destination = new PrivacySettingsActivity();
-                break;
-            case POWER:
-                destination = new LiteModeSettingsActivity();
-                break;
             case PLUGINS:
                 destination = new VibeGramPluginsActivity();
                 break;
