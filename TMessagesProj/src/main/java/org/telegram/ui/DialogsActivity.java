@@ -7010,6 +7010,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        updateFloatingButtonVisibility(false);
+        updateFloatingButtonOffset();
         listViewTick();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();
@@ -8864,10 +8866,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
 
         if (floatingButton3 != null) {
-            floatingButton3.setButtonVisible(isVisible, animated);
+            floatingButton3.setButtonVisible(isVisible && (onlySelect || !org.telegram.messenger.VibeGramAdvanced.enabled("hide_compose_button")), animated);
         }
         if (floatingButtonStories != null) {
-            floatingButtonStories.setButtonVisible(isVisible, animated);
+            floatingButtonStories.setButtonVisible(isVisible && (onlySelect || !org.telegram.messenger.VibeGramAdvanced.enabled("hide_story_button")), animated);
         }
     }
 
@@ -8880,7 +8882,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             floatingButton3.setTranslationY(baseTranslationY);
         }
         if (floatingButtonStories != null) {
-            floatingButtonStories.setTranslationY(baseTranslationY - dp(52));
+            floatingButtonStories.setTranslationY(baseTranslationY - dp(!onlySelect && org.telegram.messenger.VibeGramAdvanced.enabled("hide_compose_button") ? 0 : 52));
             if (storyHint != null) {
                 storyHint.setTranslationY(baseTranslationY - dp(52));
             }
