@@ -82,6 +82,75 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final ProfileActivity.AvatarImageView avatarImage;
     private final Theme.ResourcesProvider resourcesProvider;
 
+    // Only the renderer receives these marked, device-local previews. Never add them to StarsController.
+    private final java.util.LinkedHashMap<String, TL_stars.TL_starGiftUnique> localPinned = new java.util.LinkedHashMap<>();
+    private final java.util.LinkedHashSet<String> requestedLocal = new java.util.LinkedHashSet<>();
+    private final ArrayList<Integer> localRequests = new ArrayList<>();
+    private android.content.SharedPreferences localPrefs;
+    private int localGeneration;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener localListener =
+            this::onLocalPreferenceChanged;
+
+    private void onLocalPreferenceChanged(android.content.SharedPreferences prefs, String key) {
+        if (key == null || key.equals(dialogId + "_gifts") || key.startsWith(dialogId + "_giftmeta_")) {
+            refreshLocalPinned();
+        }
+    }
+
+    private boolean ownLocalProfile() {
+        return dialogId > 0 && dialogId == org.telegram.messenger.UserConfig.getInstance(currentAccount).getClientUserId();
+    }
+
+    private void cancelLocalRequests() {
+        localGeneration++;
+        for (int id : localRequests) {
+            org.telegram.tgnet.ConnectionsManager.getInstance(currentAccount).cancelRequest(id, true);
+        }
+        localRequests.clear();
+        requestedLocal.clear();
+    }
+
+    private void refreshLocalPinned() {
+        java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
+        if (ownLocalProfile() && localPrefs != null) {
+            for (String part : localPrefs.getString(dialogId + "_gifts", "").split("[\\s,;]+")) {
+                if (!part.matches("(?i)(https://)?t\\.me/nft/[a-z0-9_]+-[0-9]+")) continue;
+                String url = "https://t.me/nft/" + part.substring(part.lastIndexOf('/') + 1);
+                if (localPrefs.getBoolean(dialogId + "_giftmeta_pinned_" + url, false)
+                        && !localPrefs.getBoolean(dialogId + "_giftmeta_hidden_" + url, false)) {
+                    urls.add(url);
+                    if (urls.size() >= 6) break;
+                }
+            }
+        }
+        if (!requestedLocal.equals(urls)) {
+            cancelLocalRequests();
+            requestedLocal.addAll(urls);
+            localPinned.keySet().retainAll(urls);
+            final int generation = localGeneration;
+            for (String url : urls) {
+                if (localPinned.containsKey(url)) continue;
+                TL_stars.getUniqueStarGift request = new TL_stars.getUniqueStarGift();
+                request.slug = url.substring(url.lastIndexOf('/') + 1);
+                int requestId = org.telegram.tgnet.ConnectionsManager.getInstance(currentAccount)
+                        .sendRequest(request, (result, error) -> AndroidUtilities.runOnUIThread(() -> {
+                            if (generation != localGeneration || !isAttachedToWindow() || !ownLocalProfile()) return;
+                            if (result instanceof TL_stars.TL_payments_uniqueStarGift) {
+                                TL_stars.StarGift gift = ((TL_stars.TL_payments_uniqueStarGift) result).gift;
+                                if (gift instanceof TL_stars.TL_starGiftUnique && gift.getDocument() != null
+                                        && gift.attributes != null
+                                        && findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class) != null) {
+                                    localPinned.put(url, (TL_stars.TL_starGiftUnique) gift);
+                                    update();
+                                }
+                            }
+                        }));
+                localRequests.add(requestId);
+            }
+        }
+        update();
+    }
+
     private boolean active = true;
     public void setActive(boolean f) {
         this.active = f;
@@ -224,7 +293,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             gift.emojiDrawable.addView(this);
         }
 
-        update();
+        if (ownLocalProfile()) {
+            localPrefs = getContext().getSharedPreferences("vibegram_profile_preview_" + dialogId, Context.MODE_PRIVATE);
+            localPrefs.registerOnSharedPreferenceChangeListener(localListener);
+            refreshLocalPinned();
+        } else {
+            update();
+        }
     }
 
     @Override
@@ -232,6 +307,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         super.onDetachedFromWindow();
 
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starUserGiftsLoaded);
+        if (localPrefs != null) localPrefs.unregisterOnSharedPreferenceChangeListener(localListener);
+        localPrefs = null;
+        cancelLocalRequests();
 
         for (Gift gift : gifts) {
             gift.emojiDrawable.removeView(this);
@@ -254,6 +332,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public final long documentId;
         public final int color, edgeColor;
         public final String slug;
+        private TL_stars.TL_starGiftUnique localPreview;
         private StarsReactionsSheet.Particles particles;
 
         public int position = -1;
@@ -286,7 +365,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
 
         public boolean equals(Gift b) {
-            return b != null && b.id == id;
+            return b != null && b.id == id && (b.localPreview == null) == (localPreview == null);
         }
 
         public RadialGradient gradient;
@@ -337,7 +416,17 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 emojiDrawable.setAlpha((int) (0xFF * alpha));
                 emojiDrawable.draw(canvas);
             }
+            if (localPreview != null) drawPreviewMark(canvas, dp(13), dp(13), alpha);
             canvas.restore();
+        }
+
+        private void drawPreviewMark(Canvas canvas, float x, float y, float alpha) {
+            localMarkerPaint.setColor(0xFF202124);
+            localMarkerPaint.setAlpha((int) (alpha * 255));
+            canvas.drawCircle(x, y, dp(6), localMarkerPaint);
+            localMarkerPaint.setColor(0xFFFFFFFF);
+            localMarkerPaint.setAlpha((int) (alpha * 255));
+            canvas.drawText("V", x, y + dp(3), localMarkerPaint);
         }
 
         /* Where the bubble is this frame, see layoutBubbles */
@@ -366,8 +455,15 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 emojiDrawable.setAlpha((int) (0xFF * bubbleAlpha));
                 emojiDrawable.draw(canvas);
             }
+            if (localPreview != null) drawPreviewMark(canvas, dp(16), dp(16), bubbleAlpha);
             canvas.restore();
         }
+    }
+
+    private final Paint localMarkerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    {
+        localMarkerPaint.setTextSize(dp(9));
+        localMarkerPaint.setTextAlign(Paint.Align.CENTER);
     }
 
     private StarsController.GiftsList list;
@@ -410,6 +506,19 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                         giftIds.add(gift.id);
                     }
                 }
+            }
+        }
+
+        if (ownLocalProfile() && localPrefs != null) {
+            maxCount = Math.max(maxCount, 6);
+            for (String url : requestedLocal) {
+                if (gifts.size() >= maxCount) break;
+                TL_stars.TL_starGiftUnique unique = localPinned.get(url);
+                if (unique == null || giftIds.contains(unique.id)) continue;
+                Gift preview = new Gift(unique);
+                preview.localPreview = unique;
+                gifts.add(preview);
+                giftIds.add(preview.id);
             }
         }
 
@@ -916,6 +1025,11 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     }
 
     public void onGiftClick(Gift gift) {
+        if (gift.localPreview != null) {
+            if (ownLocalProfile()) StarGiftSheet.showLocalGiftPreview(getContext(), currentAccount,
+                    gift.localPreview, Theme.getWindowsProvider(resourcesProvider));
+            return;
+        }
         Browser.openUrl(getContext(), "https://t.me/nft/" + gift.slug);
     }
 }
