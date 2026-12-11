@@ -13034,7 +13034,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     // Local preview rendering only. Never assign to TLRPC.User or its username objects.
     private String vibegramInlineValue(String field) {
-        if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null) return "";
+        if (getParentActivity() == null || !vibegramIsOwnProfile()) return "";
         String value = vibegramProfilePreviewPrefs().getString(vibegramPreviewKey(field), "");
         // Prevent control characters and bidi overrides from obscuring the preview marker.
         return value.replaceAll("[\\p{Cc}\\p{Cf}]", " ").trim();
@@ -13057,7 +13057,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             check.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
             drawable = new CombinedDrawable(area, check);
         } else {
-            drawable = ContextCompat.getDrawable(context, icon);
+            drawable = ContextCompat.getDrawable(context,
+                    icon == R.drawable.msg_premium_liststar ? R.drawable.msg_premium_prolfilestar : icon);
             if (drawable == null) return null;
             drawable = drawable.mutate();
             int color = icon == R.drawable.filled_rating_crown ? 0xFFE0A83E : vibegramCollectibleBlue();
@@ -13065,6 +13066,44 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         drawable.setBounds(0, 0, dp(17), dp(17));
         return drawable;
+    }
+
+    private void showVibegramBadgeDetails(String name, int icon) {
+        if (!vibegramIsOwnProfile() || getParentActivity() == null || isFinished) return;
+        Context context = getParentActivity();
+        BottomSheet sheet = new BottomSheet(context, false, resourcesProvider);
+        sheet.fixNavigationBarKey(Theme.key_dialogBackground);
+        LinearLayout layout = new LinearLayout(context);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setGravity(Gravity.CENTER_HORIZONTAL);
+        layout.setPadding(dp(24), dp(18), dp(24), dp(12));
+        android.widget.ImageView image = new android.widget.ImageView(context);
+        image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        image.setImageDrawable(vibegramPreviewBadgeDrawable(context, icon));
+        layout.addView(image, LayoutHelper.createLinear(64, 64, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 16));
+        TextView title = new TextView(context);
+        title.setText(name + " · Lokale Vorschau");
+        title.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        title.setTextSize(20);
+        title.setTypeface(AndroidUtilities.bold());
+        title.setGravity(Gravity.CENTER);
+        layout.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        TextView description = new TextView(context);
+        description.setText("Dieses Abzeichen ist nur eine lokale Designvorschau und keine offizielle Auszeichnung oder Verifizierung.");
+        description.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        description.setTextSize(14);
+        description.setGravity(Gravity.CENTER);
+        layout.addView(description, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 12, 0, 20));
+        org.telegram.ui.Stories.recorder.ButtonWithCounterView close =
+                new org.telegram.ui.Stories.recorder.ButtonWithCounterView(context, resourcesProvider).setRound();
+        close.setText(getString(R.string.OK), false);
+        close.setOnClickListener(v -> sheet.dismiss());
+        layout.addView(close, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        sheet.setCustomView(layout);
+        sheet.show();
+        image.setScaleX(.7f);
+        image.setScaleY(.7f);
+        image.animate().scaleX(1f).scaleY(1f).setDuration(220).start();
     }
 
     private CharSequence vibegramPreviewHeader(CharSequence original) {
@@ -13155,6 +13194,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 view.setCompoundDrawables(drawable, null, null, null);
                 view.setCompoundDrawablePadding(dp(6));
             }
+            view.setOnClickListener(v -> showVibegramBadgeDetails(name, icon));
             addView(view, new LinearLayout.LayoutParams(
                     LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         }
@@ -13304,9 +13344,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (profile == null) return;
         boolean number = "number".equals(field);
         String identity = number ? normalized.replaceAll("[^0-9]", "") : normalized.split(", ")[0].substring(1);
-        FragmentUsernameBottomSheet.openLocalPreview(getParentActivity(),
-                number ? FragmentUsernameBottomSheet.TYPE_PHONE : FragmentUsernameBottomSheet.TYPE_USERNAME,
-                identity, profile, resourcesProvider);
+        final int type = number ? FragmentUsernameBottomSheet.TYPE_PHONE : FragmentUsernameBottomSheet.TYPE_USERNAME;
+        FragmentUsernameBottomSheet.openLocalPreview(getParentActivity(), type, identity, profile, resourcesProvider);
     }
 
     private boolean openVibegramInlineDetails(int position) {
