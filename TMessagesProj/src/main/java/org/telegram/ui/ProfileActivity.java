@@ -13345,7 +13345,24 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         boolean number = "number".equals(field);
         String identity = number ? normalized.replaceAll("[^0-9]", "") : normalized.split(", ")[0].substring(1);
         final int type = number ? FragmentUsernameBottomSheet.TYPE_PHONE : FragmentUsernameBottomSheet.TYPE_USERNAME;
-        FragmentUsernameBottomSheet.openLocalPreview(getParentActivity(), type, identity, profile, resourcesProvider);
+        final TL_fragment.TL_getCollectibleInfo request = new TL_fragment.TL_getCollectibleInfo();
+        if (number) {
+            TL_fragment.TL_inputCollectiblePhone input = new TL_fragment.TL_inputCollectiblePhone();
+            input.phone = identity;
+            request.collectible = input;
+        } else {
+            TL_fragment.TL_inputCollectibleUsername input = new TL_fragment.TL_inputCollectibleUsername();
+            input.username = identity;
+            request.collectible = input;
+        }
+        final int requestId = getConnectionsManager().sendRequest(request, (result, error) ->
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!vibegramIsOwnProfile() || getParentActivity() == null || isFinished || isPaused()) return;
+                    FragmentUsernameBottomSheet.openLocalPreview(getParentActivity(), type, identity, profile,
+                            result instanceof TL_fragment.TL_collectibleInfo ? (TL_fragment.TL_collectibleInfo) result : null,
+                            resourcesProvider);
+                }));
+        getConnectionsManager().bindRequestToGuid(requestId, getClassGuid());
     }
 
     private boolean openVibegramInlineDetails(int position) {
