@@ -15,6 +15,29 @@ jobs:
         run: |
           [[ "$API_ID" =~ ^[1-9][0-9]{0,9}$ ]]
           [[ "$API_HASH" =~ ^[a-fA-F0-9]{32}$ ]]
+      - name: Validate signing secrets
+        shell: bash
+        env:
+          VIBEGRAM_KEYSTORE_BASE64: ${{ secrets.VIBEGRAM_KEYSTORE_BASE64 }}
+          VIBEGRAM_KEYSTORE_PASSWORD: ${{ secrets.VIBEGRAM_KEYSTORE_PASSWORD }}
+          VIBEGRAM_KEY_PASSWORD: ${{ secrets.VIBEGRAM_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in VIBEGRAM_KEYSTORE_BASE64 VIBEGRAM_KEYSTORE_PASSWORD VIBEGRAM_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required signing secret: $name"
+              exit 1
+            fi
+          done
+          umask 077
+          keyfile="$(mktemp)"
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$VIBEGRAM_KEYSTORE_BASE64" | base64 --decode > "$keyfile"
+          test -s "$keyfile"
+          if ! keytool -certreq -keystore "$keyfile" -storepass:env VIBEGRAM_KEYSTORE_PASSWORD -keypass:env VIBEGRAM_KEY_PASSWORD -alias vibegram-test >/dev/null 2>&1; then
+            echo "::error::Signing keystore, alias or password invalid"
+            exit 1
+          fi
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -166,19 +189,31 @@ jobs:
           FIREBASE_CONFIG: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
         run: |
           python3 Tools/configure-vibegram-ci.py
-          # Ephemeral test key; subsequent builds need the same signing key for in-place upgrades.
+      - name: Restore persistent signing keystore
+        shell: bash
+        env:
+          VIBEGRAM_KEYSTORE_BASE64: ${{ secrets.VIBEGRAM_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
           rm -f TMessagesProj/config/release.keystore
-          keytool -genkeypair -keystore TMessagesProj/config/release.keystore -storepass android -keypass android -alias vibegram-test -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=VibeGram Test"
+          printf '%s' "$VIBEGRAM_KEYSTORE_BASE64" | base64 --decode > TMessagesProj/config/release.keystore
+          test -s TMessagesProj/config/release.keystore
       - name: Build ARM64 test APK
+        env:
+          ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.VIBEGRAM_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ secrets.VIBEGRAM_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: vibegram-test
         run: |
           chmod +x gradlew
           ./gradlew :TMessagesProj_App:assembleAfatDebug \
             -PAPP_PACKAGE=com.vibegram.messenger \
-            -PRELEASE_STORE_PASSWORD=android \
-            -PRELEASE_KEY_PASSWORD=android \
-            -PRELEASE_KEY_ALIAS=vibegram-test \
             --max-workers=2 --no-build-cache -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" --stacktrace
           if command -v ccache >/dev/null 2>&1 && [[ -n "${VIBEGRAM_CCACHE:-}" ]]; then ccache --show-stats || true; fi
+      - name: Remove signing keystore
+        if: always()
+        shell: bash
+        run: rm -f TMessagesProj/config/release.keystore
       - name: Verify APK package and signature
         run: |
           mapfile -t apks < <(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk')
