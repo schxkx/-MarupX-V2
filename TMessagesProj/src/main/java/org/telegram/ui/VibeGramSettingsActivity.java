@@ -34,6 +34,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     private static final int TEXT_AUDIO = 6;
     private static final int ADVANCED = 7;
     private static final int SPECIALS = 8;
+    private static final int GHOST = 9;
     private LocalSpeech activeSpeech;
 
     @Override
@@ -63,6 +64,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         items.add(MenuRow.Factory.of(TEXT_AUDIO, R.drawable.msg_calls_regular, "Text zu Audio", "Text vorlesen und als Audiodatei teilen"));
         items.add(MenuRow.Factory.of(ADVANCED, R.drawable.msg_permissions, "Advanced Features", "Chat, Medien und Übertragungen"));
         items.add(MenuRow.Factory.of(SPECIALS, R.drawable.msg_gallery, "VibeGram Specials", "Profil, Musik, Medien und Themes"));
+        items.add(MenuRow.Factory.of(GHOST, R.drawable.msg_permissions, "Ghost Mode", "Privatsphäre und Sichtbarkeit"));
         items.add(UItem.asShadow("Developed by @marup\nTelegram base " + BuildVars.BUILD_VERSION_STRING));
     }
 
@@ -74,6 +76,9 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         }
         final BaseFragment destination;
         switch (item.id) {
+            case GHOST:
+                destination = new GhostActivity();
+                break;
             case SPECIALS:
                 destination = new VibeGramSpecialsActivity();
                 break;
@@ -358,18 +363,11 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             items.add(MenuRow.Factory.of(1, R.drawable.filled_username, TITLES[0], "Lokale Username-Vorschau"));
             items.add(MenuRow.Factory.of(2, R.drawable.msg_calls_regular, TITLES[1], "Lokale +888-Vorschau"));
             items.add(MenuRow.Factory.of(3, R.drawable.msg_input_gift, TITLES[2], "NFT-Link im normalen Gifts-Tab anzeigen"));
-            items.add(MenuRow.Factory.of(4, R.drawable.msg_permissions, "Ghost Mode", "Privatsphäre und Sichtbarkeit"));
             items.add(UItem.asShadow("Nur lokale Vorschau · keine Übertragung oder Änderung offizieller Kontodaten."));
         }
         @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) { return false; }
         @Override protected void onClick(UItem item, View view, int position, float x, float y) {
             if (getParentActivity() == null || getUserConfig().getClientUserId() == 0) return;
-            if (item.id == 4) {
-                GhostActivity fragment = new GhostActivity();
-                fragment.setCurrentAccount(currentAccount);
-                presentFragment(fragment);
-                return;
-            }
             if (item.id < 1 || item.id > 3) return;
             edit(item.id - 1);
         }
