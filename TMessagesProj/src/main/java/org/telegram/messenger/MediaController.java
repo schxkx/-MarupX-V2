@@ -1264,6 +1264,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private Runnable recordStartRunnable;
     private DispatchQueue2 recordQueue;
     private DispatchQueue2 fileEncodingQueue;
+    private volatile VibeGramVoiceEffects.Processor vibegramVoiceProcessor = new VibeGramVoiceEffects.Processor(0, 48000);
     private Runnable recordRunnable = new Runnable() {
         @Override
         public void run() {
@@ -1281,6 +1282,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 if (len > 0) {
                     buffer.limit(len);
                     VoiceLiveTap.feed(buffer, len, sampleRate, VoiceLiveTap.SOURCE_LEGACY); // [VOICE-LIVE] live transcript tap (no-op without a sink)
+                    vibegramVoiceProcessor.apply(buffer, len);
                     double sum = 0;
                     try {
                         long newSamplesCount = samplesCount + len / 2;
@@ -4561,6 +4563,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 audioRecorderV2Controller = new AudioRecorderV2Controller(
                         ApplicationLoader.applicationContext,
                         FileLoader.getDirectory(FileLoader.MEDIA_DIR_AUDIO),
+                        manualRecording ? VibeGramVoiceEffects.selected(UserConfig.getInstance(currentAccount).getClientUserId()) : 0,
                         createAudioRecorderV2Listener()
                 );
                 if (!audioRecorderV2Controller.start()) {
@@ -5295,6 +5298,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 }
 
                 audioRecorderPaused = false;
+                vibegramVoiceProcessor = new VibeGramVoiceEffects.Processor(manual ? VibeGramVoiceEffects.selected(UserConfig.getInstance(currentAccount).getClientUserId()) : 0, sampleRate);
                 audioRecorder = new AudioRecord(MediaRecorder.AudioSource.DEFAULT, sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, recordBufferSize);
                 recordStartTime = System.currentTimeMillis();
                 recordTimeCount = 0;
