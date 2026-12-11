@@ -337,6 +337,7 @@ public class FileUploadOperation {
                     uploadChunkSize = chunkSize;
                 }
                 maxRequestsCount = Math.max(1, (slowNetwork ? maxUploadingSlowNetworkKBytes : maxUploadingKBytes) / uploadChunkSize);
+                if (VibeGramAdvanced.enabled("upload") && !slowNetwork && !isEncrypted) maxRequestsCount = Math.max(maxRequestsCount, Math.min(32, (12 * 1024) / uploadChunkSize));
                 // TDLib uploads premium files over 8 sessions.
                 uploadConnectionsCount = AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() ? ConnectionsManager.UploadConnectionsCountPremium : 4;
 
