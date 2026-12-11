@@ -53,6 +53,7 @@ final class AudioCapture {
     private final long prefixStartMs;
     private final long prefixEndMs;
     private final AudioRecordingSession.NoiseSuppression noiseSuppression;
+    private final org.telegram.messenger.VibeGramVoiceEffects.Processor vibegramVoiceProcessor;
     private final AudioRecorderDiagnostics diagnostics;
     private final Callback callback;
     private final HandlerThread captureThread;
@@ -94,6 +95,7 @@ final class AudioCapture {
             long prefixStartMs,
             long prefixEndMs,
             @NonNull AudioRecordingSession.NoiseSuppression noiseSuppression,
+            int voiceEffect,
             @NonNull AudioRecorderDiagnostics diagnostics,
             @NonNull Callback callback
     ) {
@@ -102,6 +104,7 @@ final class AudioCapture {
         this.prefixStartMs = prefixStartMs;
         this.prefixEndMs = prefixEndMs;
         this.noiseSuppression = noiseSuppression;
+        vibegramVoiceProcessor = new org.telegram.messenger.VibeGramVoiceEffects.Processor(voiceEffect, SAMPLE_RATE);
         this.diagnostics = diagnostics;
         this.callback = callback;
         captureThread = new HandlerThread("AudioRecorderCapture", Process.THREAD_PRIORITY_AUDIO);
@@ -331,6 +334,7 @@ final class AudioCapture {
             frameBuffer.position(0);
             frameBuffer.limit(byteCount);
         }
+        vibegramVoiceProcessor.apply(frameBuffer, byteCount);
         if (encoder == null || encoder.writeFrame(frameBuffer, byteCount) == 0) {
             throw new IllegalStateException("Native Opus encoding failed");
         }
