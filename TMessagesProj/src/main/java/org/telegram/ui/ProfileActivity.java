@@ -13060,7 +13060,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (drawable == null) continue;
             drawable = drawable.mutate();
             drawable.setBounds(0, 0, AndroidUtilities.dp(16), AndroidUtilities.dp(16));
-            drawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlueIcon), PorterDuff.Mode.SRC_IN));
+            int tint = icon == R.drawable.filled_rating_crown ? 0xFFE0A83E
+                    : icon == R.drawable.msg_premium_liststar ? 0xFFAA7DF5
+                    : getThemedColor(Theme.key_windowBackgroundWhiteBlueIcon);
+            drawable.setColorFilter(new PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN));
             label.append(" ");
             int iconStart = label.length();
             label.append("\uFFFC");
@@ -13070,8 +13073,169 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return label;
     }
 
-    private String vibegramProfileRowText() {
-        return "VibeGram · Lokale Vorschau bearbeiten";
+    private boolean vibegramIsOwnProfile() {
+        return userId != 0 && userId == getUserConfig().getClientUserId()
+                && currentEncryptedChat == null;
+    }
+
+    private java.util.LinkedHashSet<String> vibegramSavedGiftUrls() {
+        java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
+        if (getParentActivity() == null) return urls;
+        for (String part : vibegramInlineValue("gifts").split("[\\s,;]+")) {
+            String url = vibegramCollectibleUrl(part);
+            if (url != null) urls.add(url);
+            if (urls.size() >= 10) break;
+        }
+        return urls;
+    }
+
+    /** Device-only profile shelf. No peer mutation, gift ownership or write RPCs. */
+    private final class VibegramLocalProfileCell extends LinearLayout {
+        private final java.util.ArrayList<Integer> requests = new java.util.ArrayList<>();
+        private int generation;
+
+        VibegramLocalProfileCell(Context context) {
+            super(context);
+            setOrientation(VERTICAL);
+            setPadding(dp(18), dp(12), dp(18), dp(12));
+        }
+
+        void release() {
+            generation++;
+            for (Integer id : requests) {
+                ConnectionsManager.getInstance(currentAccount).cancelRequest(id, true);
+            }
+            requests.clear();
+            removeAllViews();
+        }
+
+        private TextView caption(String text, int size) {
+            TextView view = new TextView(getContext());
+            view.setText(text);
+            view.setTextSize(size);
+            view.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            return view;
+        }
+
+        private GradientDrawable background(int start, int end, int radius) {
+            GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{start, end});
+            drawable.setCornerRadius(dp(radius));
+            return drawable;
+        }
+
+        private void badge(String name, int icon, int start, int end) {
+            TextView view = caption(name + " · Vorschau", 13);
+            view.setTextColor(0xFFFFFFFF);
+            view.setTypeface(AndroidUtilities.bold());
+            view.setGravity(Gravity.CENTER_VERTICAL);
+            view.setPadding(dp(12), dp(9), dp(12), dp(9));
+            view.setMinHeight(dp(44));
+            view.setBackground(background(start, end, 14));
+            Drawable drawable = ContextCompat.getDrawable(getContext(), icon);
+            if (drawable != null) {
+                drawable = drawable.mutate();
+                drawable.setBounds(0, 0, dp(22), dp(22));
+                drawable.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+                view.setCompoundDrawables(drawable, null, null, null);
+                view.setCompoundDrawablePadding(dp(8));
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
+            lp.topMargin = dp(6);
+            addView(view, lp);
+        }
+
+        void bind() {
+            release();
+            TextView edit = caption("VibeGram · Lokale Vorschau bearbeiten", 15);
+            edit.setMinHeight(dp(44));
+            edit.setGravity(Gravity.CENTER_VERTICAL);
+            addView(edit, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            edit.setOnClickListener(v -> showVibegramProfileEditor());
+            if (!vibegramIsOwnProfile() || getParentActivity() == null) return;
+            SharedPreferences prefs = vibegramProfilePreviewPrefs();
+            if (prefs.getBoolean(vibegramPreviewKey("premium"), false))
+                badge("Premium", R.drawable.msg_premium_liststar, 0xFF5739A5, 0xFF922E82);
+            if (prefs.getBoolean(vibegramPreviewKey("verified"), false))
+                badge("Verifizierung", R.drawable.verified_profile, 0xFF005AA4, 0xFF087F79);
+            if (prefs.getBoolean(vibegramPreviewKey("major"), false))
+                badge("Major", R.drawable.filled_rating_crown, 0xFF73500C, 0xFF9A4E13);
+            if (!vibegramInlineValue("organization").isEmpty())
+                badge("Organisation: " + vibegramInlineValue("organization"),
+                        R.drawable.msg_admins, 0xFF374151, 0xFF08716C);
+
+            java.util.LinkedHashSet<String> urls = vibegramSavedGiftUrls();
+            if (urls.isEmpty()) return;
+            TextView heading = caption("Geschenke · Nur lokal (" + urls.size() + ")", 15);
+            heading.setTypeface(AndroidUtilities.bold());
+            heading.setPadding(0, dp(16), 0, dp(8));
+            addView(heading);
+            TextView notice = caption("Vorschau – keine eigenen oder erhaltenen Geschenke.", 12);
+            notice.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+            addView(notice);
+            android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(getContext());
+            scroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout shelf = new LinearLayout(getContext());
+            shelf.setOrientation(HORIZONTAL);
+            scroll.addView(shelf, new android.widget.FrameLayout.LayoutParams(
+                    LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+            addView(scroll, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            int token = generation;
+            for (String url : urls) addGift(shelf, url, token);
+        }
+
+        private void addGift(LinearLayout shelf, String url, int token) {
+            LinearLayout card = new LinearLayout(getContext());
+            card.setOrientation(VERTICAL);
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            card.setPadding(dp(8), dp(8), dp(8), dp(8));
+            card.setBackground(background(0xFF323B49, 0xFF202124, 14));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(124), LayoutHelper.WRAP_CONTENT);
+            lp.topMargin = dp(8);
+            lp.rightMargin = dp(8);
+            shelf.addView(card, lp);
+            TextView tag = vibegramGiftCardText(getContext(), "LOKALE VORSCHAU", 10, 0xFFFFFFFF, Gravity.CENTER);
+            tag.setBackgroundColor(0xFF202124);
+            card.addView(tag, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            BackupImageView model = new BackupImageView(getContext());
+            model.setAspectFit(true);
+            model.getImageReceiver().setCurrentAccount(currentAccount);
+            card.addView(model, new LinearLayout.LayoutParams(dp(92), dp(92)));
+            TextView name = vibegramGiftCardText(getContext(), url.substring(url.lastIndexOf('/') + 1),
+                    12, 0xFFFFFFFF, Gravity.CENTER);
+            name.setMaxLines(2);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            name.setMinHeight(dp(34));
+            name.setBackgroundColor(0xFF202124);
+            card.addView(name, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            card.setContentDescription("Lokale Geschenk-Vorschau: " + url);
+            card.setOnClickListener(v -> showVibegramProfileGiftGallery());
+            TL_stars.getUniqueStarGift request = new TL_stars.getUniqueStarGift();
+            request.slug = url.substring(url.lastIndexOf('/') + 1);
+            int id = ConnectionsManager.getInstance(currentAccount).sendRequest(request, (response, error) ->
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (generation != token || isFinished || !vibegramIsOwnProfile()) return;
+                        if (error != null || !(response instanceof TL_stars.TL_payments_uniqueStarGift)) {
+                            name.setText(request.slug + "\nNicht verfügbar");
+                            return;
+                        }
+                        TL_stars.StarGift gift = ((TL_stars.TL_payments_uniqueStarGift) response).gift;
+                        if (!(gift instanceof TL_stars.TL_starGiftUnique)) return;
+                        name.setText(gift.title + " #" + gift.num);
+                        org.telegram.ui.Stars.StarsIntroActivity.setGiftImage(model.getImageReceiver(), gift, 160);
+                        if (gift.attributes == null) return;
+                        for (TL_stars.StarGiftAttribute attr : gift.attributes) {
+                            if (attr instanceof TL_stars.starGiftAttributeBackdrop) {
+                                TL_stars.starGiftAttributeBackdrop backdrop = (TL_stars.starGiftAttributeBackdrop) attr;
+                                card.setBackground(background(backdrop.center_color | 0xFF000000,
+                                        backdrop.edge_color | 0xFF000000, 14));
+                            }
+                        }
+                    }));
+            requests.add(id);
+            getConnectionsManager().bindRequestToGuid(id, getClassGuid());
+        }
     }
 
     private String vibegramPreviewFieldForRow(int position) {
@@ -13181,7 +13345,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 editVibegramPreviewField("organization", "Organization preview", 80);
                 break;
             case 3:
-                editVibegramPreviewField("gifts", "Gift links or names (preview)", 160);
+                editVibegramPreviewField("gifts", "Gift links (local preview)", 1200);
                 break;
             case 4:
                 editVibegramPreviewField("usernames", "Usernames (preview)", 120);
@@ -13234,7 +13398,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         EditText input = new EditText(getParentActivity());
         input.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         input.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
-        input.setSingleLine(!"reply".equals(field));
+        input.setSingleLine(!"reply".equals(field) && !"gifts".equals(field));
+        if ("gifts".equals(field)) input.setMaxLines(5);
         input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(maxLength)});
         input.setHint(title);
         input.setContentDescription(title);
@@ -13251,6 +13416,20 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         builder.setNegativeButton("Cancel", null);
         builder.setPositiveButton("Save", (dialog, which) -> {
             String value = input.getText().toString().trim();
+            if ("gifts".equals(field) && !value.isEmpty()) {
+                java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
+                for (String part : value.split("[\\s,;]+")) {
+                    String url = vibegramCollectibleUrl(part);
+                    if (url != null) urls.add(url);
+                    if (urls.size() >= 10) break;
+                }
+                if (urls.isEmpty()) {
+                    Toast.makeText(getParentActivity(), "Use a valid t.me/nft/Name-123 link.", Toast.LENGTH_LONG).show();
+                    AndroidUtilities.runOnUIThread(() -> editVibegramPreviewField(field, title, maxLength), 250);
+                    return;
+                }
+                value = TextUtils.join("\n", urls);
+            }
             if (value.isEmpty()) {
                 prefs.edit().remove(key).apply();
             } else {
@@ -13636,16 +13815,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private void showVibegramProfileGiftGallery() {
         if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null) return;
-        java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
-        String saved = vibegramProfilePreviewPrefs().getString(vibegramPreviewKey("gifts"), "");
-        for (String part : saved.split("[\\s,;]+")) {
-            String url = vibegramCollectibleUrl(part);
-            if (url != null) urls.add(url);
-            if (urls.size() >= 10) break;
-        }
+        java.util.LinkedHashSet<String> urls = vibegramSavedGiftUrls();
         if (urls.isEmpty()) {
             Toast.makeText(getParentActivity(), "Save one or more valid t.me/nft/Name-123 links first.", Toast.LENGTH_LONG).show();
-            editVibegramPreviewField("gifts", "Gift links (local preview)", 160);
+            editVibegramPreviewField("gifts", "Gift links (local preview)", 1200);
             return;
         }
         LinearLayout layout = vibegramRuleLayout();
@@ -14704,11 +14877,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             View view;
             switch (viewType) {
                 case VIEW_TYPE_VIBEGRAM_LOCAL_PROFILE: {
-                    TextView local = new TextView(mContext);
-                    local.setTextSize(15);
-                    local.setPadding(dp(18), dp(12), dp(18), dp(12));
-                    local.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-                    view = local;
+                    view = new VibegramLocalProfileCell(mContext);
                     break;
                 }
                 case VIEW_TYPE_HEADER: {
@@ -15009,9 +15178,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             switch (holder.getItemViewType()) {
                 case VIEW_TYPE_VIBEGRAM_LOCAL_PROFILE:
-                    TextView local = (TextView) holder.itemView;
-                    local.setText(vibegramProfileRowText());
-                    local.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                    ((VibegramLocalProfileCell) holder.itemView).bind();
                     break;
                 case VIEW_TYPE_HEADER:
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
@@ -15892,6 +16059,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public void onViewRecycled(@NonNull RecyclerView.ViewHolder holder) {
+            if (holder.itemView instanceof VibegramLocalProfileCell) {
+                ((VibegramLocalProfileCell) holder.itemView).release();
+            }
             if (holder.getAdapterPosition() == setAvatarRow) {
                 setAvatarCell = null;
             }
