@@ -13016,13 +13016,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 "Premium badge: " + (prefs.getBoolean(vibegramPreviewKey("premium"), false) ? "On" : "Off"),
                 "Verification badge: " + (prefs.getBoolean(vibegramPreviewKey("verified"), false) ? "On" : "Off"),
                 "Organization badge",
-                "Demo profile gifts",
-                "Demo usernames",
-                "Demo collectible number",
+                "Profile gift preview",
+                "Username preview",
+                "Collectible number preview",
                 "Quick reply text (manual)",
-                "Open marked profile preview",
+                "Open profile preview",
                 "Reset local preview",
-                "Demo automation rules"
+                "Automation rules"
         };
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
         builder.setTitle("VibeGram · Profile editor");
@@ -13039,16 +13039,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     showVibegramProfileEditor();
                     break;
                 case 2:
-                    editVibegramPreviewField("organization", "Demo organization", 80);
+                    editVibegramPreviewField("organization", "Organization preview", 80);
                     break;
                 case 3:
-                    editVibegramPreviewField("gifts", "Demo gift names", 160);
+                    editVibegramPreviewField("gifts", "Gift names (preview)", 160);
                     break;
                 case 4:
-                    editVibegramPreviewField("usernames", "Demo usernames", 120);
+                    editVibegramPreviewField("usernames", "Usernames (preview)", 120);
                     break;
                 case 5:
-                    editVibegramPreviewField("number", "Demo collectible number", 40);
+                    editVibegramPreviewField("number", "Collectible number (preview)", 40);
                     break;
                 case 6:
                     editVibegramPreviewField("reply", "Manual quick reply", 500);
@@ -13059,9 +13059,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case 8:
                     AlertDialog.Builder confirm = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
                     confirm.setTitle("Reset local preview?");
-                    confirm.setMessage("Only the VibeGram preview and quick reply for this profile will be cleared.");
+                    confirm.setMessage("Only the VibeGram preview, automation rules and quick reply for this profile will be cleared.");
                     confirm.setNegativeButton("Cancel", null);
                     confirm.setPositiveButton("Reset", (d, w) -> {
+                        if (getParentActivity() == null) return;
                         SharedPreferences.Editor editor = prefs.edit();
                         for (String field : new String[]{"premium", "verified", "organization", "gifts", "usernames", "number", "reply", "rules"}) {
                             editor.remove(vibegramPreviewKey(field));
@@ -13146,7 +13147,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             else rows.add("Delete invalid rule " + (i + 1));
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
-        builder.setTitle("VibeGram · Demo automation");
+        builder.setTitle("VibeGram · Automation rules");
         builder.setMessage("SIMULATION ONLY — no messages, gifts or payments are sent.");
         builder.setItems(rows.toArray(new CharSequence[0]), (dialog, which) -> AndroidUtilities.runOnUIThread(() -> {
             if (getParentActivity() == null) return;
@@ -13164,7 +13165,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 confirm.setTitle("Delete local rule?");
                 confirm.setNegativeButton("Cancel", null);
                 confirm.setPositiveButton("Delete", (d, n) -> {
+                    if (getParentActivity() == null) return;
                     org.json.JSONArray current = vibegramReadRules();
+                    if (index < 0 || index >= current.length() || !current.toString().equals(rules.toString())) return;
                     org.json.JSONArray remaining = new org.json.JSONArray();
                     for (int i = 0; i < current.length(); i++) {
                         if (i != index) remaining.put(current.opt(i));
@@ -13228,11 +13231,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         builder.setView(layout);
         builder.setNegativeButton("Cancel", null);
         builder.setPositiveButton("Save rule", (d, n) -> {
+            if (getParentActivity() == null) return;
             String phrase = trigger.getText().toString().trim();
             String value = output.getText().toString().trim();
             try {
-                double seconds = Double.parseDouble(delay.getText().toString().trim());
-                if (phrase.isEmpty() || value.isEmpty() || Double.isNaN(seconds) || seconds < 0 || seconds > 3600 ||
+                double seconds = Double.parseDouble(delay.getText().toString().trim().replace(',', '.'));
+                if (phrase.isEmpty() || value.isEmpty() || (Double.isNaN(seconds) || Double.isInfinite(seconds)) || seconds < 0 || seconds > 3600 ||
                         ("nft".equals(kind) && !value.matches("(?i)(https://)?t\\.me/nft/[a-z0-9_]+-[0-9]+"))) {
                     throw new IllegalArgumentException();
                 }
