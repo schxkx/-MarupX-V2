@@ -405,7 +405,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                                 TL_stars.StarGift gift = ((TL_stars.TL_payments_uniqueStarGift) response).gift;
                                 if (gift instanceof TL_stars.TL_starGiftUnique) {
                                     localPreviews.put(url, new LocalPreviewGift(url, gift));
-                                    update(false);
+                                    update(true);
                                 }
                             }
                         }));
@@ -961,7 +961,9 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             }
             if (item.object instanceof LocalPreviewGift) {
                 if (canShowLocalPreviews() && !reordering) {
-                    org.telegram.messenger.browser.Browser.openUrl(getContext(), ((LocalPreviewGift) item.object).url);
+                    LocalPreviewGift preview = (LocalPreviewGift) item.object;
+                    StarGiftSheet.showLocalGiftPreview(getContext(), currentAccount,
+                            preview.displayOnly.gift, Theme.getWindowsProvider(resourcesProvider));
                 }
                 return;
             }
