@@ -13357,6 +13357,15 @@ public class ChatActivity extends BaseFragment implements
 
     private void showVibegramAnalytics() {
         if (getParentActivity() == null || isSecretChat() || chatMode != MODE_DEFAULT) return;
+        if (isThreadChat()) { showVibegramLoadedAnalytics(); return; }
+        new AlertDialog.Builder(getParentActivity(), themeDelegate)
+                .setTitle("Chat Analytics").setMessage("Gesamte abrufbare Historie dieses Chats lokal auswerten? Große Chats benötigen viele API-Anfragen. Es werden nur Summen angezeigt.")
+                .setNegativeButton("Nur geladen", (d,w) -> showVibegramLoadedAnalytics())
+                .setPositiveButton("Gesamte Historie", (d,w) -> new VibegramHistoryScan().start()).show();
+    }
+
+    private void showVibegramLoadedAnalytics() {
+        if (getParentActivity() == null || isSecretChat() || chatMode != MODE_DEFAULT) return;
         int incoming = 0, outgoing = 0, textCount = 0, media = 0;
         int first = Integer.MAX_VALUE, last = 0;
         java.util.HashSet<Integer> seen = new java.util.HashSet<>();
@@ -13368,6 +13377,76 @@ public class ChatActivity extends BaseFragment implements
             if (m.messageOwner.date > 0) { first = Math.min(first, m.messageOwner.date); last = Math.max(last, m.messageOwner.date); }
         }
         VibeGramSpecialsActivity.showAnalytics(this, incoming, outgoing, textCount, media, first, last);
+    }
+
+    private final class VibegramHistoryScan {
+        private final long peerId = dialog_id, migratedPeer = mergeDialogId;
+        private long scanningPeer = peerId;
+        private int offset, requestId, first = Integer.MAX_VALUE, last;
+        private long incoming, outgoing, textCount, other;
+        private boolean stopped;
+        private AlertDialog progress;
+        private final Runnable next = this::page;
+        void start() {
+            if (getParentActivity() == null || isSecretChat() || isThreadChat()) return;
+            progress = new AlertDialog.Builder(getParentActivity(), themeDelegate)
+                    .setTitle("Chat Analytics").setMessage("Historie wird geladen …")
+                    .setNegativeButton("Schließen / abbrechen", null)
+                    .setOnDismissListener(d -> stop()).create();
+            showDialog(progress);
+            page();
+        }
+        void stop() {
+            stopped = true;
+            AndroidUtilities.cancelRunOnUIThread(next);
+            if (requestId != 0) getConnectionsManager().cancelRequest(requestId, true);
+            requestId = 0;
+        }
+        void page() {
+            if (stopped || isFinished || dialog_id != peerId) { stop(); return; }
+            TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
+            req.peer = getMessagesController().getInputPeer(scanningPeer);
+            req.offset_id = offset;
+            req.limit = 100;
+            requestId = getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                requestId = 0;
+                if (stopped || isFinished || dialog_id != peerId) { stop(); return; }
+                if (error != null || !(response instanceof TLRPC.messages_Messages)) {
+                    finish(false, "API-Fehler oder Zugriff begrenzt"); return;
+                }
+                java.util.List<TLRPC.Message> page = ((TLRPC.messages_Messages) response).messages;
+                if (page.isEmpty()) {
+                    if (scanningPeer == peerId && migratedPeer != 0 && migratedPeer != peerId) {
+                        scanningPeer = migratedPeer; offset = 0; AndroidUtilities.runOnUIThread(next, 250);
+                    } else finish(true, "Ende der abrufbaren Historie erreicht");
+                    return;
+                }
+                int min = Integer.MAX_VALUE;
+                for (TLRPC.Message m : page) {
+                    if (m == null || m.id <= 0 || (offset != 0 && m.id >= offset)) continue;
+                    min = Math.min(min, m.id);
+                    if (!(m instanceof TLRPC.TL_message)) continue;
+                    if (m.out) outgoing++; else incoming++;
+                    if (m.media == null || m.media instanceof TLRPC.TL_messageMediaEmpty) textCount++; else other++;
+                    if (m.date > 0) { first = Math.min(first, m.date); last = Math.max(last, m.date); }
+                }
+                if (min == Integer.MAX_VALUE) { finish(false, "Keine weitere eindeutige Seite"); return; }
+                offset = min;
+                progress.setMessage(summary("Historie wird geladen …"));
+                AndroidUtilities.runOnUIThread(next, 250);
+            }));
+            getConnectionsManager().bindRequestToGuid(requestId, classGuid);
+        }
+        String summary(String label) {
+            java.text.DateFormat df = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM);
+            String range = last > 0 ? df.format(new java.util.Date(first * 1000L)) + " – " + df.format(new java.util.Date(last * 1000L)) : "Keine Daten";
+            return label + "\n\nNachrichten: " + (incoming + outgoing) + "\nEingehend: " + incoming
+                    + "\nEigene: " + outgoing + "\nText: " + textCount + "\nMit Medien: " + other + "\nZeitraum: " + range;
+        }
+        void finish(boolean complete, String detail) {
+            progress.setMessage(summary((complete ? "Abgeschlossen: " : "Teilresultat: ") + detail));
+            stop();
+        }
     }
 
     private void showVibegramChatNote() {
