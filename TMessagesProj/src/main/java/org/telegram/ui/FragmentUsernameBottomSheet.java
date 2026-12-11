@@ -62,7 +62,14 @@ public class FragmentUsernameBottomSheet {
     public static void openLocalPreview(Context context, int type, String name,
                                         TLRPC.User profile, Theme.ResourcesProvider resourcesProvider) {
         if (profile == null || TextUtils.isEmpty(name)) return;
-        openInternal(context, type, name, profile, null, resourcesProvider, true);
+        openLocalPreview(context, type, name, profile, null, resourcesProvider);
+    }
+
+    public static void openLocalPreview(Context context, int type, String name,
+                                        TLRPC.User profile, TL_fragment.TL_collectibleInfo publicInfo,
+                                        Theme.ResourcesProvider resourcesProvider) {
+        if (profile == null || TextUtils.isEmpty(name)) return;
+        openInternal(context, type, name, profile, publicInfo, resourcesProvider, true);
     }
 
     private static void openInternal(Context context, int type, String name, TLObject owner,
@@ -103,8 +110,8 @@ public class FragmentUsernameBottomSheet {
             ownerName = "";
         }
 
-        final String money = localPreview ? "" : BillingController.getInstance().formatCurrency(info.amount, info.currency);
-        final String crypto_money = localPreview ? "" : BillingController.getInstance().formatCurrency(info.crypto_amount, info.crypto_currency);
+        final String money = info == null ? "" : BillingController.getInstance().formatCurrency(info.amount, info.currency);
+        final String crypto_money = info == null ? "" : BillingController.getInstance().formatCurrency(info.crypto_amount, info.crypto_currency);
 
         String title;
         String message;
@@ -112,7 +119,14 @@ public class FragmentUsernameBottomSheet {
         if (localPreview && (type == TYPE_USERNAME || type == TYPE_PHONE)) {
             title = "Lokale Vorschau · " + (type == TYPE_USERNAME ? "@" + name : PhoneFormat.getInstance().format("+" + name))
                     + "\nVorschau-Profil";
-            message = "Nur eine lokale Darstellung. Eigentum, Kaufdatum und Kaufpreis sind nicht bestätigt.";
+            message = "Nur eine lokale Darstellung. Kein Eigentumsnachweis für das Vorschau-Profil.";
+            if (info != null && info.purchase_date > 0) {
+                message += "\n\nÖffentliche Fragment-Kaufdaten des Namens bzw. der Nummer (nicht des Vorschau-Profils):\n"
+                        + LocaleController.formatShortDateTime(info.purchase_date) + " · " + crypto_money
+                        + (TextUtils.isEmpty(money) ? "" : " (" + money + ")");
+            } else {
+                message += "\nKeine bestätigten Kaufdaten verfügbar.";
+            }
             link = null;
         } else if (type == TYPE_USERNAME) {
             title = LocaleController.formatString(R.string.FragmentUsernameTitle, "@" + name);
