@@ -13022,7 +13022,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 "Quick reply text (manual)",
                 "Open profile preview",
                 "Reset local preview",
-                "Automation rules"
+                "Automation rules",
+                "View collectible by link"
         };
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
         builder.setTitle("VibeGram · Profile editor");
@@ -13073,6 +13074,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     break;
                 case 9:
                     showVibegramRuleMenu();
+                    break;
+                case 10:
+                    showVibegramCollectibleLink();
                     break;
             }
         }));
@@ -13260,6 +13264,37 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         showDialog(builder.create());
     }
 
+    // Opens Telegram's existing collectible viewer, without creating messages or transfers.
+    private String vibegramCollectibleUrl(String value) {
+        String input = value.trim();
+        if (!input.matches("(?i)(https://)?t\\.me/nft/[a-z0-9_]+-[0-9]+")) return null;
+        return "https://t.me/nft/" + input.substring(input.lastIndexOf('/') + 1);
+    }
+
+    private void showVibegramCollectibleLink() {
+        if (getParentActivity() == null) return;
+        LinearLayout layout = vibegramRuleLayout();
+        EditText link = vibegramRuleInput(layout, "Telegram collectible link (t.me/nft/Name-123)", 300, "");
+        link.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle("VibeGram · Collectible viewer");
+        builder.setMessage("View the original collectible, its animation and attributes. This does not transfer ownership.");
+        builder.setView(layout);
+        builder.setNegativeButton("Cancel", null);
+        builder.setPositiveButton("View gift", (d, n) -> {
+            String url = vibegramCollectibleUrl(link.getText().toString());
+            if (getParentActivity() == null) return;
+            if (url == null) {
+                Toast.makeText(getParentActivity(), "Enter a valid t.me/nft/Name-123 link", Toast.LENGTH_LONG).show();
+                return;
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (getParentActivity() != null) Browser.openUrl(getParentActivity(), url);
+            });
+        });
+        showDialog(builder.create());
+    }
+
     private void showVibegramRuleTest() {
         if (getParentActivity() == null) return;
         LinearLayout layout = vibegramRuleLayout();
@@ -13288,8 +13323,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         transcript.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         transcript.setText("DEMO — NOT A REAL CHAT\n\n" + (incoming ? "Demo incoming: " : "Demo outgoing: ") + phrase);
         android.widget.ScrollView scroll = new android.widget.ScrollView(getParentActivity());
-        scroll.addView(transcript);
-        layout.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 220));
+        LinearLayout results = new LinearLayout(getParentActivity());
+        results.setOrientation(LinearLayout.VERTICAL);
+        results.addView(transcript, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        scroll.addView(results);
+        layout.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 300));
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
         builder.setTitle("VibeGram · Simulation");
         builder.setView(layout);
@@ -13310,6 +13348,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             Runnable task = () -> {
                 if (preview.isShowing()) {
                     transcript.append("\n\n[DEMO] " + label + ": " + output + "\nNo real transaction or message.");
+                    final String url = "nft".equals(rule.optString("kind")) ? vibegramCollectibleUrl(output) : null;
+                    if (url != null && getParentActivity() != null) {
+                        android.widget.Button viewGift = new android.widget.Button(getParentActivity());
+                        viewGift.setText("View original collectible · " + url.substring(url.lastIndexOf('/') + 1));
+                        viewGift.setContentDescription("Open original Telegram collectible, not a transfer");
+                        results.addView(viewGift, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+                        viewGift.setOnClickListener(v -> {
+                            preview.dismiss();
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (getParentActivity() != null) Browser.openUrl(getParentActivity(), url);
+                            });
+                        });
+                    }
                 }
             };
             pending.add(task);
