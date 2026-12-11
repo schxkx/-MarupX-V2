@@ -36,7 +36,7 @@ import java.util.Date;
 
 public final class VibeGramSpecialsActivity extends UniversalFragment {
     private static final int ANIMATION=1, MUSIC=2, ANALYTICS=3, VOICE=4, GIF=5, SHOWCASE=6, THEMES=7, EDIT_THEME=8;
-    private static final int PICK_WAV=28740;
+    private static final int PICK_WAV=28740, PICK_IMAGE=28741, PICK_VIDEO=28742;
     private int voiceEffect;
     private boolean closed;
     private static SharedPreferences prefs() {
@@ -54,7 +54,7 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
         items.add(UItem.asHeader("Chat und Medien"));
         items.add(UItem.asCheck(ANALYTICS,"Chat Analytics im Chatmenü").setChecked(enabled(uid(),"analytics")));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(VOICE,R.drawable.msg_calls_regular,"Voice Changer","Eigene PCM-WAV-Datei umwandeln"));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(GIF,R.drawable.msg_gallery,"GIF Studio","Animiertes Effekt-GIF erstellen"));
+        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(GIF,R.drawable.msg_gallery,"GIF Studio","Bild, Video oder Orbit als GIF"));
         items.add(UItem.asHeader("Themes"));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(THEMES,R.drawable.msg_background,"Theme Browser","Nativer Telegram-Theme-Katalog"));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(EDIT_THEME,R.drawable.msg_edit,"Theme erstellen / bearbeiten","Native Telegram-Theme-Werkzeuge"));
@@ -105,6 +105,17 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
     }
     @Override public void onActivityResultFragment(int requestCode,int resultCode,Intent data) {
         super.onActivityResultFragment(requestCode,resultCode,data);
+        if((requestCode==PICK_IMAGE||requestCode==PICK_VIDEO)&&resultCode==Activity.RESULT_OK&&data!=null&&data.getData()!=null&&!closed&&getParentActivity()!=null){
+            final Context app=getParentActivity().getApplicationContext();final Uri uri=data.getData();final boolean video=requestCode==PICK_VIDEO;
+            Utilities.globalQueue.postRunnable(()->{
+                File f=null;
+                try{
+                    f=new File(app.getCacheDir(),"vibegram-media-"+System.currentTimeMillis()+".gif");
+                    try(OutputStream out=new BufferedOutputStream(new FileOutputStream(f))){org.telegram.messenger.VibeGramGifEncoder.encode(app,uri,video,out);}
+                    final File result=f;AndroidUtilities.runOnUIThread(()->share(result,"image/gif"));
+                }catch(Exception e){if(f!=null)f.delete();AndroidUtilities.runOnUIThread(()->toast("GIF aus Medium konnte nicht erstellt werden."));}
+            });return;
+        }
         if(requestCode!=PICK_WAV||resultCode!=Activity.RESULT_OK||data==null||data.getData()==null||closed||getParentActivity()==null)return;
         final Context app=getParentActivity().getApplicationContext();
         final Uri uri=data.getData();final int effect=voiceEffect;
@@ -151,6 +162,14 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
         return b;
     }
     private void chooseGif() {
+        new AlertDialog.Builder(getParentActivity()).setTitle("GIF Studio")
+                .setItems(new CharSequence[]{"Eigenes Bild animieren","Video (erste 4 Sekunden)","Orbit-Effekt"},(d,i)->{
+                    if(i==2){chooseOrbitGif();return;}
+                    Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(i==0?"image/*":"video/*");
+                    try{startActivityForResult(in,i==0?PICK_IMAGE:PICK_VIDEO);}catch(Exception e){toast("Dateiauswahl nicht verfügbar");}
+                }).show();
+    }
+    private void chooseOrbitGif() {
         new AlertDialog.Builder(getParentActivity()).setTitle("GIF Studio · animierter Orbit")
             .setItems(new CharSequence[]{"Türkis","Violett","Gold"},(d,i)->{
                 final Context app=getParentActivity().getApplicationContext();
@@ -202,6 +221,18 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
             share.setClipData(android.content.ClipData.newRawUri("VibeGram",uri));share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             c.startActivity(Intent.createChooser(share,"VibeGram Export"));
         }catch(Exception e){f.delete();toast("Teilen nicht möglich");}
+    }
+    private static final Paint PROFILE_PARTICLES = new Paint(Paint.ANTI_ALIAS_FLAG);
+    public static void drawProfileParticles(Canvas c,int w,int h,int style,float alpha){
+        if(w<=0||h<=0||alpha<=0)return;
+        Paint p=PROFILE_PARTICLES;double time=SystemClock.uptimeMillis()/1000.0;
+        p.setColor(colors(style));p.setAlpha((int)(30*Math.min(1,alpha)));c.drawRect(0,0,w,h,p);
+        for(int i=0;i<32;i++){
+            double x=(i*.61803398875+0.011*time)%1.0, y=(i*.41421356237+0.018*time)%1.0;
+            p.setAlpha((int)((35+25*(1+Math.sin(time+i)))*Math.min(1,alpha)));
+            c.drawCircle((float)(x*w),(float)(y*h),AndroidUtilities.dp(2+i%3),p);
+        }
+        p.setAlpha(255);
     }
     private static int colors(int s){return s==1?0xffba85ff:s==2?0xffffc65b:0xff28f4de;}
     public static final class OrbitView extends View {
