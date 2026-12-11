@@ -4773,7 +4773,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return;
             }
             listView.stopScroll();
-            if (openVibegramInlineEditor(position)) return;
+            if (openVibegramInlineDetails(position)) return;
             if (position >= 0 && position == vibegramLocalProfileRow) {
                 showVibegramProfileEditor();
             } else if (position == affiliateRow) {
@@ -8003,7 +8003,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean processOnClickOrPress(final int position, final View view, final float x, final float y) {
-        if (openVibegramInlineEditor(position)) return true;
+        if (openVibegramInlineDetails(position)) return true;
         if (position == usernameRow || position == setUsernameRow) {
             final String username;
             final TLRPC.TL_username usernameObj;
@@ -13290,6 +13290,44 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return raw;
     }
 
+    private void showVibegramIdentityDetails(String field, String value) {
+        if (!vibegramIsOwnProfile() || getParentActivity() == null || isFinished) return;
+        String normalized = vibegramFormatPreviewIdentity(field, value);
+        if (normalized.isEmpty()) return;
+        final TLRPC.User profile = getMessagesController().getUser(userId);
+        if (profile == null) return;
+        boolean number = "number".equals(field);
+        String identity = number ? normalized.replaceAll("[^0-9]", "") : normalized.split(", ")[0].substring(1);
+        FragmentUsernameBottomSheet.openLocalPreview(getParentActivity(),
+                number ? FragmentUsernameBottomSheet.TYPE_PHONE : FragmentUsernameBottomSheet.TYPE_USERNAME,
+                identity, profile, resourcesProvider);
+    }
+
+    private boolean openVibegramInlineDetails(int position) {
+        String field = vibegramPreviewFieldForRow(position);
+        if (field == null) return false;
+        String value = vibegramFormatPreviewIdentity(field, vibegramInlineValue(field));
+        if (value.isEmpty()) return openVibegramInlineEditor(position);
+        showVibegramIdentityDetails(field, value);
+        return true;
+    }
+
+    private CharSequence vibegramIdentityLink(String field, String value) {
+        SpannableString span = new SpannableString(value);
+        span.setSpan(new ClickableSpan() {
+            @Override public void onClick(@NonNull View view) {
+                showVibegramIdentityDetails(field, value);
+            }
+            @Override public void updateDrawState(@NonNull TextPaint paint) {
+                paint.setColor(vibegramCollectibleBlue());
+                paint.setUnderlineText(false);
+            }
+        }, 0, span.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        span.setSpan(new android.text.style.ForegroundColorSpan(vibegramCollectibleBlue()),
+                0, span.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return span;
+    }
+
     private boolean bindVibegramInlinePreview(TextDetailCell cell, int position) {
         String field = vibegramPreviewFieldForRow(position);
         if (field == null) return false;
@@ -13298,16 +13336,26 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         String formatted = vibegramFormatPreviewIdentity(field, preview);
         if (!formatted.isEmpty()) preview = formatted;
         boolean number = "number".equals(field);
-        // Keep the preview designation in the primary text, not only in a subtitle.
-        // This is a local sample; real account data and link spans are never substituted.
+        String[] identities = number || formatted.isEmpty() ? new String[]{preview} : preview.split(", ");
+        // Keep the local marker in the primary line; each identity has its own read-only detail sheet.
         SpannableStringBuilder value = new SpannableStringBuilder("Vorschau · ");
         int markerEnd = value.length();
-        value.append(preview);
+        value.append(vibegramIdentityLink(field, identities[0]));
         value.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteGrayText)), 0, markerEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        value.setSpan(new android.text.style.ForegroundColorSpan(vibegramCollectibleBlue()), markerEnd, value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        cell.setTextAndValue(value,
-                (number ? getString(R.string.PhoneMobile) : getString(R.string.Username)) + " · nur lokal",
-                position == numberRow || position == setUsernameRow);
+        CharSequence subtitle = (number ? getString(R.string.PhoneMobile) : getString(R.string.Username)) + " · nur lokal";
+        if (!number && identities.length > 1) {
+            SpannableStringBuilder extra = new SpannableStringBuilder();
+            for (int i = 1; i < identities.length; i++) {
+                if (i > 1) extra.append(", ");
+                extra.append(vibegramIdentityLink(field, identities[i]));
+            }
+            SpannableStringBuilder also = new SpannableStringBuilder(getString(R.string.UsernameAlso));
+            int placeholder = also.toString().indexOf("%1$s");
+            if (placeholder >= 0) also.replace(placeholder, placeholder + 4, extra);
+            else { also.clear(); also.append("sowie ").append(extra); }
+            subtitle = also.append(" · nur lokal");
+        }
+        cell.setTextAndValue(value, subtitle, position == numberRow || position == setUsernameRow);
         cell.setContentDescriptionValueFirst(false);
         return true;
     }
