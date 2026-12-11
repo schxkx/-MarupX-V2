@@ -13040,8 +13040,35 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return value.replaceAll("[\\p{Cc}\\p{Cf}]", " ").trim();
     }
 
+    // Use Telegram's native default blue rather than VibeGram's turquoise accent.
+    private int vibegramCollectibleBlue() {
+        return Theme.isCurrentThemeDark() ? 0xFF64B5EF : Theme.getDefaultColor(Theme.key_windowBackgroundWhiteBlueText);
+    }
+
+    private Drawable vibegramPreviewBadgeDrawable(Context context, int icon) {
+        Drawable drawable;
+        if (icon == R.drawable.verified_profile) {
+            Drawable area = ContextCompat.getDrawable(context, R.drawable.verified_area);
+            Drawable check = ContextCompat.getDrawable(context, R.drawable.verified_check);
+            if (area == null || check == null) return null;
+            area = area.mutate();
+            check = check.mutate();
+            area.setColorFilter(new PorterDuffColorFilter(vibegramCollectibleBlue(), PorterDuff.Mode.SRC_IN));
+            check.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+            drawable = new CombinedDrawable(area, check);
+        } else {
+            drawable = ContextCompat.getDrawable(context, icon);
+            if (drawable == null) return null;
+            drawable = drawable.mutate();
+            int color = icon == R.drawable.filled_rating_crown ? 0xFFE0A83E : vibegramCollectibleBlue();
+            drawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+        }
+        drawable.setBounds(0, 0, dp(17), dp(17));
+        return drawable;
+    }
+
     private CharSequence vibegramPreviewHeader(CharSequence original) {
-        if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null) return original;
+        if (getParentActivity() == null || !vibegramIsOwnProfile()) return original;
         SharedPreferences prefs = vibegramProfilePreviewPrefs();
         java.util.ArrayList<Integer> icons = new java.util.ArrayList<>();
         if (prefs.getBoolean(vibegramPreviewKey("premium"), false)) icons.add(R.drawable.msg_premium_liststar);
@@ -13056,14 +13083,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         label.setSpan(new android.text.style.RelativeSizeSpan(0.78f), start, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         label.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteGrayText)), start, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         for (int icon : icons) {
-            Drawable drawable = ContextCompat.getDrawable(getParentActivity(), icon);
+            Drawable drawable = vibegramPreviewBadgeDrawable(getParentActivity(), icon);
             if (drawable == null) continue;
-            drawable = drawable.mutate();
-            drawable.setBounds(0, 0, AndroidUtilities.dp(16), AndroidUtilities.dp(16));
-            int tint = icon == R.drawable.filled_rating_crown ? 0xFFE0A83E
-                    : icon == R.drawable.msg_premium_liststar ? 0xFFAA7DF5
-                    : getThemedColor(Theme.key_windowBackgroundWhiteBlueIcon);
-            drawable.setColorFilter(new PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN));
             label.append(" ");
             int iconStart = label.length();
             label.append("\uFFFC");
@@ -13124,26 +13145,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return drawable;
         }
 
-        private void badge(String name, int icon, int start, int end) {
-            TextView view = caption(name + " · Vorschau", 13);
-            view.setTextColor(0xFFFFFFFF);
-            view.setTypeface(AndroidUtilities.bold());
+        private void badge(String name, int icon) {
+            TextView view = caption(name + " · Vorschau", 14);
             view.setGravity(Gravity.CENTER_VERTICAL);
-            view.setPadding(dp(12), dp(9), dp(12), dp(9));
-            view.setMinHeight(dp(44));
-            view.setBackground(background(start, end, 14));
-            Drawable drawable = ContextCompat.getDrawable(getContext(), icon);
+            view.setMinHeight(dp(32));
+            Drawable drawable = vibegramPreviewBadgeDrawable(getContext(), icon);
             if (drawable != null) {
-                drawable = drawable.mutate();
-                drawable.setBounds(0, 0, dp(22), dp(22));
-                drawable.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
                 view.setCompoundDrawables(drawable, null, null, null);
-                view.setCompoundDrawablePadding(dp(8));
+                view.setCompoundDrawablePadding(dp(6));
             }
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
-            lp.topMargin = dp(6);
-            addView(view, lp);
+            addView(view, new LinearLayout.LayoutParams(
+                    LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         }
 
         void bind() {
@@ -13156,14 +13168,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (!vibegramIsOwnProfile() || getParentActivity() == null) return;
             SharedPreferences prefs = vibegramProfilePreviewPrefs();
             if (prefs.getBoolean(vibegramPreviewKey("premium"), false))
-                badge("Premium", R.drawable.msg_premium_liststar, 0xFF5739A5, 0xFF922E82);
+                badge("Premium", R.drawable.msg_premium_liststar);
             if (prefs.getBoolean(vibegramPreviewKey("verified"), false))
-                badge("Verifizierung", R.drawable.verified_profile, 0xFF005AA4, 0xFF087F79);
+                badge("Verifizierung", R.drawable.verified_profile);
             if (prefs.getBoolean(vibegramPreviewKey("major"), false))
-                badge("Major", R.drawable.filled_rating_crown, 0xFF73500C, 0xFF9A4E13);
+                badge("Major (Ersatzsymbol)", R.drawable.filled_rating_crown);
             if (!vibegramInlineValue("organization").isEmpty())
                 badge("Organisation: " + vibegramInlineValue("organization"),
-                        R.drawable.msg_admins, 0xFF374151, 0xFF08716C);
+                        R.drawable.msg_admins);
 
             java.util.LinkedHashSet<String> urls = vibegramSavedGiftUrls();
             if (urls.isEmpty()) return;
@@ -13208,6 +13220,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             name.setEllipsize(TextUtils.TruncateAt.END);
             name.setMinHeight(dp(34));
             name.setBackgroundColor(0xFF202124);
+            name.setTextColor(0xFF75BFFF);
             card.addView(name, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             card.setContentDescription("Lokale Geschenk-Vorschau: " + url);
             card.setOnClickListener(v -> showVibegramProfileGiftGallery());
@@ -13239,7 +13252,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private String vibegramPreviewFieldForRow(int position) {
-        if (position < 0 || userId == 0 || currentEncryptedChat != null) return null;
+        if (position < 0 || !vibegramIsOwnProfile()) return null;
         if ((position == phoneRow || position == numberRow) && !vibegramInlineValue("number").isEmpty()) return "number";
         if ((position == usernameRow || position == setUsernameRow) && !vibegramInlineValue("usernames").isEmpty()) return "usernames";
         return null;
@@ -13265,7 +13278,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         int markerEnd = value.length();
         value.append(preview);
         value.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteGrayText)), 0, markerEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        value.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteBlueText)), markerEnd, value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        value.setSpan(new android.text.style.ForegroundColorSpan(vibegramCollectibleBlue()), markerEnd, value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         cell.setTextAndValue(value,
                 (number ? getString(R.string.PhoneMobile) : getString(R.string.Username)) + " · nur lokal",
                 position == numberRow || position == setUsernameRow);
