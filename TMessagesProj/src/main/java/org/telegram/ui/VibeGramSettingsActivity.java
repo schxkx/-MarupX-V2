@@ -35,6 +35,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     private static final int ADVANCED = 7;
     private static final int SPECIALS = 8;
     private static final int GHOST = 9;
+    private static final int CHAT_EXTRAS = 10, APPEARANCE_EXTRAS = 11, DIAGNOSTICS = 12;
     private LocalSpeech activeSpeech;
 
     @Override
@@ -65,6 +66,9 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         items.add(MenuRow.Factory.of(ADVANCED, R.drawable.msg_permissions, "Advanced Features", "Chat, Medien und Übertragungen"));
         items.add(MenuRow.Factory.of(SPECIALS, R.drawable.msg_gallery, "VibeGram Specials", "Profil, Musik, Medien und Themes"));
         items.add(MenuRow.Factory.of(GHOST, R.drawable.msg_permissions, "Ghost Mode", "Privatsphäre und Sichtbarkeit"));
+        items.add(MenuRow.Factory.of(CHAT_EXTRAS, R.drawable.msg_edit, "Chat & Nachrichten", "Reaktionen, Uhrzeit und Links"));
+        items.add(MenuRow.Factory.of(APPEARANCE_EXTRAS, R.drawable.msg_gallery, "Design & Chatliste", "Vorschauen, Hinweise und Schaltflächen"));
+        items.add(MenuRow.Factory.of(DIAGNOSTICS, R.drawable.msg_search, "Developer & Diagnose", "Netzwerk, Speicher und App-Informationen"));
         items.add(UItem.asShadow("Developed by @marup\nTelegram base " + BuildVars.BUILD_VERSION_STRING));
     }
 
@@ -76,6 +80,15 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         }
         final BaseFragment destination;
         switch (item.id) {
+            case CHAT_EXTRAS:
+                destination = new VibeGramExtraSettingsActivity(0);
+                break;
+            case APPEARANCE_EXTRAS:
+                destination = new VibeGramExtraSettingsActivity(1);
+                break;
+            case DIAGNOSTICS:
+                destination = new VibeGramExtraSettingsActivity(2);
+                break;
             case GHOST:
                 destination = new GhostActivity();
                 break;
