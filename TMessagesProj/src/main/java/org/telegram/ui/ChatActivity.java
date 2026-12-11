@@ -2212,7 +2212,8 @@ public class ChatActivity extends BaseFragment implements
                     && messageObject.getDialogId() == dialog_id && !actionBar.isActionModeShowed()) {
                 startEditingMessageObject(messageObject); return;
             }
-            if (messageObject.isSecret() || !messageObject.canSetReaction() || messageObject.isExpiredStory() || messageObject.type == MessageObject.TYPE_JOINED_CHANNEL) {
+            if (org.telegram.messenger.VibeGramAdvanced.enabled("disable_quick_reaction")) return;
+            if (messageObject == null || messageObject.isSecret() || !messageObject.canSetReaction() || messageObject.isExpiredStory() || messageObject.type == MessageObject.TYPE_JOINED_CHANNEL) {
                 return;
             }
             if (!(currentChat == null || ChatObject.isChannelAndNotMegaGroup(currentChat) || ChatObject.canUserDoAction(currentChat, ChatObject.ACTION_SEND_REACTIONS))) {
