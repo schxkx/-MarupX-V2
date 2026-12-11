@@ -13241,6 +13241,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         }
                         TL_stars.StarGift gift = ((TL_stars.TL_payments_uniqueStarGift) response).gift;
                         if (!(gift instanceof TL_stars.TL_starGiftUnique)) return;
+                        card.setOnClickListener(v -> {
+                            if (generation == token && vibegramIsOwnProfile() && getParentActivity() != null) {
+                                StarGiftSheet.showLocalGiftPreview(getParentActivity(), currentAccount, gift,
+                                        Theme.getWindowsProvider(resourcesProvider));
+                            }
+                        });
                         name.setText(gift.title + " #" + gift.num);
                         org.telegram.ui.Stars.StarsIntroActivity.setGiftImage(model.getImageReceiver(), gift, 160);
                         if (gift.attributes == null) return;
@@ -13370,6 +13376,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         lastMeasuredContentWidth = 0;
         listAdapter.notifyDataSetChanged();
         updateProfileData(false);
+        if (sharedMediaLayout != null) sharedMediaLayout.updateTabs(true);
         if (fragmentView != null) fragmentView.requestLayout();
     }
 
