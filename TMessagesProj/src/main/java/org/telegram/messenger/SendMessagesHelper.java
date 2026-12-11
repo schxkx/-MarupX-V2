@@ -7980,6 +7980,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             newMsgObj.send_state = MessageObject.MESSAGE_SEND_STATE_SENT;
                             newMsgObj.errorAllowedPriceStars = 0;
                             newMsgObj.errorNewPriceStars = 0;
+                            if (newMsgObj.out && oldId < 0 && newMsgObj.id > 0) getMessagesController().vibegramOnConfirmedSend(newMsgObj.dialog_id, newMsgObj.reply_to != null && newMsgObj.reply_to.reply_to_msg_id != 0, currentSchedule);
                             getNotificationCenter().postNotificationName(NotificationCenter.messageReceivedByServer, oldId, newMsgObj.id, newMsgObj, newMsgObj.dialog_id, grouped_id, existFlags, currentSchedule);
                             getNotificationCenter().postNotificationName(NotificationCenter.messageReceivedByServer2, oldId, newMsgObj.id, newMsgObj, newMsgObj.dialog_id, grouped_id, existFlags, currentSchedule);
                             getMessagesStorage().getStorageQueue().postRunnable(() -> {
@@ -8008,6 +8009,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                         getMessagesController().deleteMessages(oldIds, null, null, dialogId, false, scheduled ? ChatActivity.MODE_SCHEDULED : 0, false, 0, null, 0, finalCurrentSchedule && !scheduled, scheduledMessageId);
                                     }
                                     getMediaDataController().increasePeerRaiting(newMsgObj.dialog_id);
+                                    if (newMsgObj.out && oldId < 0 && newMsgObj.id > 0) getMessagesController().vibegramOnConfirmedSend(newMsgObj.dialog_id, newMsgObj.reply_to != null && newMsgObj.reply_to.reply_to_msg_id != 0, finalCurrentSchedule);
                                     getNotificationCenter().postNotificationName(NotificationCenter.messageReceivedByServer, oldId, newMsgObj.id, newMsgObj, newMsgObj.dialog_id, grouped_id, existFlags, finalCurrentSchedule);
                                     getNotificationCenter().postNotificationName(NotificationCenter.messageReceivedByServer2, oldId, newMsgObj.id, newMsgObj, newMsgObj.dialog_id, grouped_id, existFlags, finalCurrentSchedule);
                                     processSentMessage(oldId);
@@ -8528,6 +8530,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                     });
                                 });
                             } else {
+                                if (newMsgObj.out && oldId < 0 && newMsgObj.id > 0) getMessagesController().vibegramOnConfirmedSend(newMsgObj.dialog_id, newMsgObj.reply_to != null && newMsgObj.reply_to.reply_to_msg_id != 0, scheduled);
                                 getNotificationCenter().postNotificationName(NotificationCenter.messageReceivedByServer, oldId, newMsgObj.id, newMsgObj, newMsgObj.dialog_id, 0L, existFlags, scheduled);
                                 getNotificationCenter().postNotificationName(NotificationCenter.messageReceivedByServer2, oldId, newMsgObj.id, newMsgObj, newMsgObj.dialog_id, 0L, existFlags, scheduled);
                                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
@@ -8550,6 +8553,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
                                     AndroidUtilities.runOnUIThread(() -> {
                                         getMediaDataController().increasePeerRaiting(newMsgObj.dialog_id);
+                                        if (newMsgObj.out && oldId < 0 && newMsgObj.id > 0) getMessagesController().vibegramOnConfirmedSend(newMsgObj.dialog_id, newMsgObj.reply_to != null && newMsgObj.reply_to.reply_to_msg_id != 0, scheduled);
                                         getNotificationCenter().postNotificationName(NotificationCenter.messageReceivedByServer, oldId, newMsgObj.id, newMsgObj, newMsgObj.dialog_id, 0L, existFlags, scheduled);
                                         getNotificationCenter().postNotificationName(NotificationCenter.messageReceivedByServer2, oldId, newMsgObj.id, newMsgObj, newMsgObj.dialog_id, 0L, existFlags, scheduled);
                                         processSentMessage(oldId);
