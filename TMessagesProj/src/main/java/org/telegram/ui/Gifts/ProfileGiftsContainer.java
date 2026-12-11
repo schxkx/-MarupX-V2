@@ -350,12 +350,15 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         private void addLocalGiftItems(ArrayList<UItem> items, java.util.List<String> urls) {
             for (String url : urls) {
                 LocalPreviewGift gift = localPreviews.get(url);
-                if (gift != null) {
-                    items.add(LocalPreviewFactory.asGift(gift));
-                } else {
-                    items.add(TextFactory.asText(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider),
-                            Gravity.CENTER, 12, url.substring(url.lastIndexOf('/') + 1) + " · Vorschau"));
+                if (gift == null || gift.displayOnly.gift == null) continue;
+                boolean alreadyOwned = false;
+                for (TL_stars.SavedStarGift real : list.gifts) {
+                    if (real.gift instanceof TL_stars.TL_starGiftUnique && real.gift.id == gift.displayOnly.gift.id) {
+                        alreadyOwned = true;
+                        break;
+                    }
                 }
+                if (!alreadyOwned) items.add(LocalPreviewFactory.asGift(gift));
             }
         }
 
@@ -866,7 +869,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
             if (list == null)
                 return;
-            final boolean showLocal = canShowLocalPreviews() && !reordering && !localUrls.isEmpty();
+            final boolean showLocal = canShowLocalPreviews() && !reordering && !localUrls.isEmpty() && !list.hasFilters();
             if (!showLocal && list.hasFilters() && list.gifts.size() <= 0 && list.endReached && !list.loading)
                 return;
             final int spanCount = showLocal ? 3 : Math.max(1, list.totalCount == 0 ? 3 : Math.min(3, list.totalCount));
@@ -882,6 +885,19 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                         spanCountLeft = 3;
                     }
                 }
+                if (showLocal) {
+                    final java.util.ArrayList<String> pinned = new java.util.ArrayList<>();
+                    final java.util.ArrayList<String> ordinary = new java.util.ArrayList<>();
+                    for (String url : localUrls) {
+                        if (localFlag("hidden", url)) continue;
+                        if (localFlag("pinned", url)) pinned.add(url); else ordinary.add(url);
+                    }
+                    int before = items.size();
+                    addLocalGiftItems(items, pinned);
+                    addLocalGiftItems(items, ordinary);
+                    int used = (3 - spanCountLeft + items.size() - before) % 3;
+                    spanCountLeft = used == 0 ? 3 : 3 - used;
+                }
                 if (list.loading || !list.endReached) {
                     for (int i = 0; i < (spanCountLeft <= 0 ? 3 : spanCountLeft); ++i) {
                         items.add(UItem.asFlicker(1 + i, FlickerLoadingView.STAR_GIFT).setSpanCount(1));
@@ -889,30 +905,8 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                 }
             }
             if (showLocal) {
-                items.add(UItem.asSpace(dp(12)));
-                items.add(localSection("Lokale Vorschau · keine eigenen Geschenke"));
-                java.util.ArrayList<String> pinned = new java.util.ArrayList<>();
-                java.util.ArrayList<String> ordinary = new java.util.ArrayList<>();
-                java.util.ArrayList<String> hidden = new java.util.ArrayList<>();
-                java.util.LinkedHashMap<String, java.util.ArrayList<String>> groups = new java.util.LinkedHashMap<>();
-                for (String url : localUrls) {
-                    if (localFlag("hidden", url)) hidden.add(url);
-                    else if (localFlag("pinned", url)) pinned.add(url);
-                    else {
-                        String collection = localCollection(url);
-                        if (collection.isEmpty()) ordinary.add(url);
-                        else groups.computeIfAbsent(collection, k -> new java.util.ArrayList<>()).add(url);
-                    }
-                }
-                if (!pinned.isEmpty()) {
-                    items.add(localSection("Lokal angeheftet"));
-                    addLocalGiftItems(items, pinned);
-                }
-                addLocalGiftItems(items, ordinary);
-                for (java.util.Map.Entry<String, java.util.ArrayList<String>> group : groups.entrySet()) {
-                    items.add(localSection("Lokale Sammlung: " + group.getKey()));
-                    addLocalGiftItems(items, group.getValue());
-                }
+                final java.util.ArrayList<String> hidden = new java.util.ArrayList<>();
+                for (String url : localUrls) if (localFlag("hidden", url)) hidden.add(url);
                 if (!hidden.isEmpty()) {
                     UItem toggle = localSection((showHiddenLocal ? "Versteckte Vorschauen ausblenden" : "Versteckte Vorschauen anzeigen") + " (" + hidden.size() + ")");
                     toggle.object = LOCAL_HIDDEN_TOGGLE;
