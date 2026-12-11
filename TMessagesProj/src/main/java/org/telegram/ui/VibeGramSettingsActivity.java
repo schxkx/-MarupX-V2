@@ -31,6 +31,8 @@ import java.util.HashSet;
 public final class VibeGramSettingsActivity extends UniversalFragment {
     private static final int PLUGINS = 4;
     private static final int LARP_TOOLS = 5;
+    private static final int TEXT_AUDIO = 6;
+    private LocalSpeech activeSpeech;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -56,11 +58,16 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader("Erweiterungen"));
         items.add(MenuRow.Factory.of(PLUGINS, R.drawable.msg_permissions, "Plugins", "Lokale Plugins und Berechtigungen"));
         items.add(MenuRow.Factory.of(LARP_TOOLS, R.drawable.msg2_folder, "VibeGram Tools", "Profil, NFT und Automatisierung"));
+        items.add(MenuRow.Factory.of(TEXT_AUDIO, R.drawable.msg_calls_regular, "Text zu Audio", "Text vorlesen und als Audiodatei teilen"));
         items.add(UItem.asShadow("Developed by @marup\nTelegram base " + BuildVars.BUILD_VERSION_STRING));
     }
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id == TEXT_AUDIO) {
+            showLocalSpeech();
+            return;
+        }
         final BaseFragment destination;
         switch (item.id) {
             case PLUGINS:
@@ -79,6 +86,201 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     @Override
     protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
         return false;
+    }
+
+    @Override public void onFragmentDestroy() {
+        if (activeSpeech != null) activeSpeech.close();
+        activeSpeech = null;
+        super.onFragmentDestroy();
+    }
+
+    private void showLocalSpeech() {
+        if (getParentActivity() == null) return;
+        if (activeSpeech != null) activeSpeech.close();
+        final LocalSpeech speech = new LocalSpeech(getParentActivity());
+        activeSpeech = speech;
+        org.telegram.ui.ActionBar.AlertDialog dialog = new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                .setTitle("Text zu Audio")
+                .setView(speech.layout)
+                .setNegativeButton("Schließen", null)
+                .create();
+        if (showDialog(dialog, d -> {
+            speech.close();
+            if (activeSpeech == speech) activeSpeech = null;
+        }) == null) {
+            speech.close();
+            activeSpeech = null;
+        } else {
+            speech.init();
+        }
+    }
+
+    private final class LocalSpeech {
+        final Context context;
+        final LinearLayout layout;
+        final android.widget.EditText input;
+        final TextView status;
+        final android.widget.Button play, stop, export;
+        android.speech.tts.TextToSpeech engine;
+        final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        boolean ready, closed;
+        String utterance;
+        java.io.File pendingFile;
+
+        LocalSpeech(Context context) {
+            this.context = context;
+            layout = new LinearLayout(context);
+            layout.setOrientation(LinearLayout.VERTICAL);
+            layout.setPadding(dp(20), dp(12), dp(20), dp(8));
+            input = new android.widget.EditText(context);
+            input.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            input.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            input.setHint("Text eingeben");
+            input.setContentDescription("Text eingeben");
+            input.setMinLines(3);
+            input.setMaxLines(5);
+            input.setGravity(Gravity.TOP | Gravity.START);
+            input.setFilters(new android.text.InputFilter[] {
+                new android.text.InputFilter.LengthFilter(android.speech.tts.TextToSpeech.getMaxSpeechInputLength())
+            });
+            layout.addView(input, new LinearLayout.LayoutParams(-1, -2));
+            status = new TextView(context);
+            status.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            status.setText("Sprachdienst wird geladen …");
+            status.setPadding(0, dp(8), 0, dp(8));
+            layout.addView(status);
+            play = button("Vorlesen");
+            stop = button("Stopp");
+            export = button("Audio erstellen und teilen");
+            play.setOnClickListener(v -> start(false));
+            stop.setOnClickListener(v -> stop());
+            export.setOnClickListener(v -> start(true));
+            controls();
+        }
+
+        android.widget.Button button(String label) {
+            android.widget.Button button = new android.widget.Button(context);
+            button.setText(label);
+            button.setMinHeight(dp(48));
+            layout.addView(button, new LinearLayout.LayoutParams(-1, -2));
+            return button;
+        }
+
+        void controls() {
+            play.setEnabled(ready && utterance == null);
+            export.setEnabled(ready && utterance == null);
+            stop.setEnabled(ready && utterance != null);
+        }
+
+        void init() {
+            try {
+                engine = new android.speech.tts.TextToSpeech(context.getApplicationContext(), result ->
+                    handler.post(() -> {
+                        if (closed || engine == null) return;
+                        if (result != android.speech.tts.TextToSpeech.SUCCESS) {
+                            status.setText("Kein Android-Sprachdienst verfügbar. Bitte Text-in-Sprache in den Systemeinstellungen aktivieren.");
+                            return;
+                        }
+                        int language = engine.setLanguage(java.util.Locale.getDefault());
+                        if (language < 0) {
+                            status.setText("Sprachdaten fehlen. Bitte die Gerätesprache in den Android-Sprachausgabe-Einstellungen herunterladen.");
+                            return;
+                        }
+                        engine.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                            @Override public void onStart(String id) {}
+                            @Override public void onDone(String id) {
+                                handler.post(() -> finish(id, true));
+                            }
+                            @Override public void onError(String id) {
+                                handler.post(() -> finish(id, false));
+                            }
+                        });
+                        ready = true;
+                        status.setText("Bereit · " + java.util.Locale.getDefault().getDisplayLanguage());
+                        controls();
+                    }));
+            } catch (Exception e) {
+                status.setText("Sprachdienst konnte nicht gestartet werden.");
+            }
+        }
+
+        void start(boolean file) {
+            if (closed || !ready || engine == null || utterance != null) return;
+            String text = input.getText().toString().trim();
+            if (text.isEmpty()) {
+                status.setText("Bitte zuerst Text eingeben.");
+                return;
+            }
+            String id = java.util.UUID.randomUUID().toString();
+            utterance = id;
+            controls();
+            status.setText(file ? "Audiodatei wird erstellt …" : "Wird vorgelesen …");
+            try {
+                int result;
+                if (file) {
+                    java.io.File dir = new java.io.File(context.getFilesDir(), "cache/vibegram-tts");
+                    if (!dir.isDirectory() && !dir.mkdirs()) throw new java.io.IOException();
+                    java.io.File[] files = dir.listFiles();
+                    if (files != null) for (java.io.File old : files) {
+                        if (old.getName().endsWith(".wav") && System.currentTimeMillis() - old.lastModified() > 86400000L) old.delete();
+                    }
+                    pendingFile = new java.io.File(dir, "VibeGram-" + id + ".wav");
+                    result = engine.synthesizeToFile(text, new Bundle(), pendingFile, id);
+                } else {
+                    result = engine.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, new Bundle(), id);
+                }
+                if (result != android.speech.tts.TextToSpeech.SUCCESS) finish(id, false);
+            } catch (Exception e) {
+                finish(id, false);
+            }
+        }
+
+        void finish(String id, boolean success) {
+            if (closed || !id.equals(utterance)) return;
+            java.io.File file = pendingFile;
+            pendingFile = null;
+            utterance = null;
+            controls();
+            if (!success || (file != null && (!file.isFile() || file.length() <= 44))) {
+                if (file != null) file.delete();
+                status.setText("Sprachausgabe fehlgeschlagen. Bitte Android-Sprachdienst prüfen.");
+                return;
+            }
+            status.setText(file == null ? "Fertig." : "Audiodatei erstellt.");
+            if (file == null) return;
+            try {
+                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(context,
+                        org.telegram.messenger.ApplicationLoader.getApplicationId() + ".provider", file);
+                android.content.Intent share = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                share.setType("audio/wav");
+                share.putExtra(android.content.Intent.EXTRA_STREAM, uri);
+                share.setClipData(android.content.ClipData.newRawUri("Audio", uri));
+                share.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                context.startActivity(android.content.Intent.createChooser(share, "Audio teilen"));
+            } catch (Exception e) {
+                status.setText("Audio erstellt, Teilen fehlgeschlagen.");
+            }
+        }
+
+        void stop() {
+            utterance = null;
+            if (engine != null) engine.stop();
+            if (pendingFile != null) pendingFile.delete();
+            pendingFile = null;
+            if (!closed) {
+                status.setText("Gestoppt.");
+                controls();
+            }
+        }
+
+        void close() {
+            if (closed) return;
+            closed = true;
+            stop();
+            if (engine != null) engine.shutdown();
+            engine = null;
+            handler.removeCallbacksAndMessages(null);
+        }
     }
 
     public static final class LarpToolsActivity extends UniversalFragment {
