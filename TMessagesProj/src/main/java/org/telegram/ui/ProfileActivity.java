@@ -2995,10 +2995,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (getParentActivity() == null) {
                     return;
                 }
-                if (id == vibegram_profile_preview) {
-                    AndroidUtilities.runOnUIThread(() -> showVibegramProfileEditor(), 250);
-                    return;
-                }
                 if (id == -1) {
                     if (sharedMediaLayout != null && sharedMediaLayout.scrollSlidingTextTabStrip != null && sharedMediaLayout.scrollSlidingTextTabStrip.isReordering()) {
                         stopTabsReorder();
@@ -5125,7 +5121,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public boolean onItemClick(View view, int position) {
-                if (openVibegramInlineEditor(position)) return true;
+                if (vibegramPreviewFieldForRow(position) != null) return true;
                 if (position == versionRow) {
                     pressCount++;
                     if (pressCount >= 2 || BuildVars.DEBUG_PRIVATE_VERSION) {
@@ -10451,9 +10447,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
-        if (arguments != null && arguments.containsKey("vibegram_tools_action")) {
-            AndroidUtilities.runOnUIThread(this::maybeOpenVibegramToolsAction, 350);
-        }
+        if (arguments != null) arguments.remove("vibegram_tools_action");
+        if (vibegramIsOwnProfile()) refreshVibegramProfileRow();
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }
@@ -10761,9 +10756,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         transitionAnimationInProress = false;
         checkPhotoDescriptionAlpha();
-        if (isOpen && !backward && arguments != null && arguments.containsKey("vibegram_tools_action")) {
-            AndroidUtilities.runOnUIThread(this::maybeOpenVibegramToolsAction, 250);
-        }
+        if (arguments != null) arguments.remove("vibegram_tools_action");
     }
     private void maybeOpenVibegramToolsAction() {
         if (isFinished || isPaused() || transitionAnimationInProress || getParentActivity() == null ||
@@ -13120,10 +13113,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (getParentActivity() == null || !vibegramIsOwnProfile()) return original;
         SharedPreferences prefs = vibegramProfilePreviewPrefs();
         java.util.ArrayList<Integer> icons = new java.util.ArrayList<>();
-        if (prefs.getBoolean(vibegramPreviewKey("premium"), false)) icons.add(R.drawable.msg_premium_liststar);
-        if (prefs.getBoolean(vibegramPreviewKey("verified"), false)) icons.add(R.drawable.verified_profile);
-        if (prefs.getBoolean(vibegramPreviewKey("major"), false)) icons.add(R.drawable.filled_rating_crown);
-        if (!vibegramInlineValue("organization").isEmpty()) icons.add(R.drawable.msg_admins);
+        // Legacy local badges are no longer displayed; Tools only supports identities and gift previews.
         if (icons.isEmpty() && vibegramInlineValue("usernames").isEmpty()
                 && vibegramInlineValue("number").isEmpty()) return original;
         SpannableStringBuilder label = new SpannableStringBuilder(original);
@@ -13354,7 +13344,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         String field = vibegramPreviewFieldForRow(position);
         if (field == null) return false;
         String value = vibegramFormatPreviewIdentity(field, vibegramInlineValue(field));
-        if (value.isEmpty()) return openVibegramInlineEditor(position);
+        if (value.isEmpty()) return true;
         showVibegramIdentityDetails(field, value);
         return true;
     }
