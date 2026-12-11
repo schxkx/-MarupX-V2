@@ -33,6 +33,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     private static final int LARP_TOOLS = 5;
     private static final int TEXT_AUDIO = 6;
     private static final int ADVANCED = 7;
+    private static final int SPECIALS = 8;
     private LocalSpeech activeSpeech;
 
     @Override
@@ -61,6 +62,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         items.add(MenuRow.Factory.of(LARP_TOOLS, R.drawable.msg2_folder, "VibeGram Tools", "Profil, NFT und Automatisierung"));
         items.add(MenuRow.Factory.of(TEXT_AUDIO, R.drawable.msg_calls_regular, "Text zu Audio", "Text vorlesen und als Audiodatei teilen"));
         items.add(MenuRow.Factory.of(ADVANCED, R.drawable.msg_permissions, "Advanced Features", "Chat, Medien und Übertragungen"));
+        items.add(MenuRow.Factory.of(SPECIALS, R.drawable.msg_gallery, "VibeGram Specials", "Profil, Musik, Medien und Themes"));
         items.add(UItem.asShadow("Developed by @marup\nTelegram base " + BuildVars.BUILD_VERSION_STRING));
     }
 
@@ -72,6 +74,9 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         }
         final BaseFragment destination;
         switch (item.id) {
+            case SPECIALS:
+                destination = new VibeGramSpecialsActivity();
+                break;
             case ADVANCED:
                 destination = new AdvancedActivity();
                 break;
