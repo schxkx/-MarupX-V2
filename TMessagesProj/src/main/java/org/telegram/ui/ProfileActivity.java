@@ -13313,11 +13313,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         if (pending.isEmpty()) transcript.append("\n\nNo matching rule.");
         else transcript.append("\n\nMatching rules: " + pending.size() + " (waiting for configured delay)");
-        showDialog(preview);
         android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
-        preview.setOnDismissListener(d -> {
+        if (showDialog(preview, d -> {
             for (Runnable task : pending) handler.removeCallbacks(task);
-        });
+        }) == null) return;
         for (int i = 0; i < pending.size(); i++) handler.postDelayed(pending.get(i), delays.get(i));
     }
 
