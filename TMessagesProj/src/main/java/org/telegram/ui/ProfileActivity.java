@@ -4785,7 +4785,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             listView.stopScroll();
             if (openVibegramInlineDetails(position)) return;
             if (position >= 0 && position == vibegramLocalProfileRow) {
-                showVibegramProfileEditor();
+                return; // Specials panel is display-only, edit in settings.
             } else if (position == affiliateRow) {
                 TLRPC.User user = getMessagesController().getUser(userId);
                 if (userInfo != null && userInfo.starref_program != null) {
@@ -11709,7 +11709,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 numberRow = rowCount++;
                 setUsernameRow = rowCount++;
                 bioRow = rowCount++;
-                if (currentEncryptedChat == null) vibegramLocalProfileRow = rowCount++;
+                if (vibegramShowSpecialsProfilePanel()) vibegramLocalProfileRow = rowCount++;
 
                 settingsSectionRow = rowCount++;
 
@@ -11821,7 +11821,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (isBot && user != null && user.bot_has_main_app) {
                     botAppRow = rowCount++;
                 }
-                if (currentEncryptedChat == null && user != null) vibegramLocalProfileRow = rowCount++;
+                if (user != null && vibegramShowSpecialsProfilePanel()) vibegramLocalProfileRow = rowCount++;
                 infoEndRow = rowCount - 1;
                 infoSectionRow = rowCount++;
 
@@ -13125,7 +13125,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (prefs.getBoolean(vibegramPreviewKey("major"), false)) icons.add(R.drawable.filled_rating_crown);
         if (!vibegramInlineValue("organization").isEmpty()) icons.add(R.drawable.msg_admins);
         if (icons.isEmpty() && vibegramInlineValue("usernames").isEmpty()
-                && vibegramInlineValue("number").isEmpty() && vibegramInlineValue("gifts").isEmpty()) return original;
+                && vibegramInlineValue("number").isEmpty()) return original;
         SpannableStringBuilder label = new SpannableStringBuilder(original);
         int start = label.length();
         // Explicit preview marker remains before all local icons; official account badges are unchanged.
@@ -13142,6 +13142,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     iconStart, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return label;
+    }
+
+    private boolean vibegramShowSpecialsProfilePanel() {
+        final long own = getUserConfig().getClientUserId();
+        return vibegramIsOwnProfile() && (VibeGramSpecialsActivity.enabled(own, "animated") || VibeGramSpecialsActivity.enabled(own, "music"));
     }
 
     private boolean vibegramIsOwnProfile() {
@@ -13211,11 +13216,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         void bind() {
             release();
-            TextView edit = caption("VibeGram · Lokale Vorschau bearbeiten", 15);
-            edit.setMinHeight(dp(44));
-            edit.setGravity(Gravity.CENTER_VERTICAL);
-            addView(edit, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            edit.setOnClickListener(v -> showVibegramProfileEditor());
             if (!vibegramIsOwnProfile() || getParentActivity() == null) return;
             final long own = getUserConfig().getClientUserId();
             if (VibeGramSpecialsActivity.enabled(own, "animated")) {
@@ -13226,40 +13226,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 addView(new VibeGramSpecialsActivity.NowPlayingView(getContext(), getThemedColor(Theme.key_windowBackgroundWhiteBlackText), own),
                         new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             }
-            SharedPreferences prefs = vibegramProfilePreviewPrefs();
-            if (prefs.getBoolean(vibegramPreviewKey("premium"), false))
-                badge("Premium", R.drawable.msg_premium_liststar);
-            if (prefs.getBoolean(vibegramPreviewKey("verified"), false))
-                badge("Verifizierung", R.drawable.verified_profile);
-            if (prefs.getBoolean(vibegramPreviewKey("major"), false))
-                badge("Major (Ersatzsymbol)", R.drawable.filled_rating_crown);
-            if (!vibegramInlineValue("organization").isEmpty())
-                badge("Organisation: " + vibegramInlineValue("organization"),
-                        R.drawable.msg_admins);
-
-            java.util.LinkedHashSet<String> urls = vibegramSavedGiftUrls();
-            urls.removeIf(url -> prefs.getBoolean(userId + "_giftmeta_hidden_" + url, false));
-            if (urls.isEmpty()) return;
-            java.util.ArrayList<String> orderedUrls = new java.util.ArrayList<>(urls);
-            orderedUrls.sort((left, right) -> Boolean.compare(
-                    prefs.getBoolean(userId + "_giftmeta_pinned_" + right, false),
-                    prefs.getBoolean(userId + "_giftmeta_pinned_" + left, false)));
-            TextView heading = caption("Geschenke · Nur lokal (" + urls.size() + ")", 15);
-            heading.setTypeface(AndroidUtilities.bold());
-            heading.setPadding(0, dp(16), 0, dp(8));
-            addView(heading);
-            TextView notice = caption("Vorschau – keine eigenen oder erhaltenen Geschenke.", 12);
-            notice.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
-            addView(notice);
-            android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(getContext());
-            scroll.setHorizontalScrollBarEnabled(false);
-            LinearLayout shelf = new LinearLayout(getContext());
-            shelf.setOrientation(HORIZONTAL);
-            scroll.addView(shelf, new android.widget.FrameLayout.LayoutParams(
-                    LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-            addView(scroll, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            int token = generation;
-            for (String url : orderedUrls) addGift(shelf, url, token);
         }
 
         private void addGift(LinearLayout shelf, String url, int token) {
@@ -14085,9 +14051,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             TLRPC.User user = getMessagesController().getUser(userId);
             if (user == null) {
                 return;
-            }
-            if (currentEncryptedChat == null) {
-                otherItem.addSubItem(vibegram_profile_preview, R.drawable.msg_edit, "VibeGram · Profile editor");
             }
             if (UserObject.isUserSelf(user)) {
                 if (myProfile) {
