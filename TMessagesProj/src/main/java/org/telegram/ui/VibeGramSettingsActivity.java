@@ -34,7 +34,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
 
     @Override
     protected boolean useSimpleActionBar() {
-        return true;
+        return false;
     }
 
     @Override
@@ -97,7 +97,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
                 R.drawable.msg_link2, R.drawable.msg_openprofile, R.drawable.msg_retry
         };
 
-        @Override protected boolean useSimpleActionBar() { return true; }
+        @Override protected boolean useSimpleActionBar() { return false; }
         @Override protected CharSequence getTitle() { return "VibeGram Tools"; }
         @Override public View createView(Context context) {
             setHasOwnBackground(true);
@@ -188,6 +188,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             super(context);
             this.resourcesProvider = resourcesProvider;
             setOrientation(HORIZONTAL);
+            setLayoutParams(new androidx.recyclerview.widget.RecyclerView.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
             setGravity(Gravity.CENTER_VERTICAL);
             setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
             setPaddingRelative(dp(18), dp(10), dp(16), dp(10));
@@ -261,13 +262,12 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         }
 
         @Override public void updateColors() {
-            boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            int accent = dark ? 0xFF63D6CC : 0xFF087F79;
+            int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueIcon, resourcesProvider);
             iconView.setColorFilter(accent);
             valueView.setTextColor(accent);
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
-            arrowView.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider));
+            arrowView.setColorFilter(accent);
             dividerPaint.setColor(Theme.getColor(Theme.key_divider, resourcesProvider));
             invalidate();
         }
@@ -276,7 +276,14 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             colors.add(Theme.key_windowBackgroundWhiteBlackText);
             colors.add(Theme.key_windowBackgroundWhiteGrayText);
             colors.add(Theme.key_windowBackgroundWhiteGrayIcon);
+            colors.add(Theme.key_windowBackgroundWhiteBlueIcon);
             colors.add(Theme.key_divider);
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            // Sectioned lists may supply AT_MOST; native SettingCell also forces the full row width.
+            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
+                    heightMeasureSpec);
         }
 
         @Override protected void onDraw(Canvas canvas) {

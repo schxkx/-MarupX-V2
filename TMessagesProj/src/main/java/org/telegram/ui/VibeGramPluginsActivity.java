@@ -32,7 +32,7 @@ public final class VibeGramPluginsActivity extends UniversalFragment {
     private boolean importing;
     private List<VibeGramPluginStore.Plugin> displayed = new ArrayList<>();
 
-    @Override protected boolean useSimpleActionBar() { return true; }
+    @Override protected boolean useSimpleActionBar() { return false; }
     @Override protected CharSequence getTitle() { return "VibeGram Plugins"; }
 
     @Override public View createView(Context context) {

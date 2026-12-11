@@ -4,8 +4,8 @@ import android.util.SparseIntArray;
 
 /** Shared VibeGram colors for built-in themes; semantic warnings, badges and custom themes stay native. */
 final class VibeGramPalette {
-    private static final SparseIntArray DARK = new SparseIntArray(170);
-    private static final SparseIntArray LIGHT = new SparseIntArray(170);
+    private static final SparseIntArray DARK = new SparseIntArray(173);
+    private static final SparseIntArray LIGHT = new SparseIntArray(173);
 
     static {
         add(0xFF1D2831, 0xFFFFFFFF,
@@ -116,7 +116,9 @@ final class VibeGramPalette {
                 Theme.key_chat_inReplyNameText,
                 Theme.key_chat_outReplyNameText,
                 Theme.key_progressCircle,
-                Theme.key_fastScrollActive);
+                Theme.key_fastScrollActive,
+                Theme.key_glass_tabSelected,
+                Theme.key_glass_tabSelectedText);
         add(0xFF087F79, 0xFF087F79,
                 Theme.key_windowBackgroundWhiteBlueButton,
                 Theme.key_windowBackgroundChecked,
@@ -131,6 +133,7 @@ final class VibeGramPalette {
                 Theme.key_checkbox,
                 Theme.key_chats_actionBackground,
                 Theme.key_chats_unreadCounter,
+                Theme.key_chats_tabUnreadActiveBackground,
                 Theme.key_chat_messagePanelSend,
                 Theme.key_chat_messagePanelVoiceBackground,
                 Theme.key_featuredStickers_addButton,

@@ -13043,17 +13043,30 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private CharSequence vibegramPreviewHeader(CharSequence original) {
         if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null) return original;
         SharedPreferences prefs = vibegramProfilePreviewPrefs();
-        StringBuilder symbols = new StringBuilder();
-        if (prefs.getBoolean(vibegramPreviewKey("premium"), false)) symbols.append(" ★");
-        if (prefs.getBoolean(vibegramPreviewKey("verified"), false)) symbols.append(" ✓");
-        if (prefs.getBoolean(vibegramPreviewKey("major"), false)) symbols.append(" ✦");
-        if (!vibegramInlineValue("organization").isEmpty()) symbols.append(" ◇");
-        if (symbols.length() == 0) return original;
+        java.util.ArrayList<Integer> icons = new java.util.ArrayList<>();
+        if (prefs.getBoolean(vibegramPreviewKey("premium"), false)) icons.add(R.drawable.msg_premium_liststar);
+        if (prefs.getBoolean(vibegramPreviewKey("verified"), false)) icons.add(R.drawable.verified_profile);
+        if (prefs.getBoolean(vibegramPreviewKey("major"), false)) icons.add(R.drawable.filled_rating_crown);
+        if (!vibegramInlineValue("organization").isEmpty()) icons.add(R.drawable.msg_admins);
+        if (icons.isEmpty()) return original;
         SpannableStringBuilder label = new SpannableStringBuilder(original);
         int start = label.length();
-        // Keep the marker before all simulated symbols, including when the name is ellipsized.
-        label.append(" · Vorschau").append(symbols);
-        label.setSpan(new android.text.style.RelativeSizeSpan(0.82f), start, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        // Explicit preview marker remains before all local icons; official account badges are unchanged.
+        label.append(" · Vorschau");
+        label.setSpan(new android.text.style.RelativeSizeSpan(0.78f), start, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        label.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteGrayText)), start, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        for (int icon : icons) {
+            Drawable drawable = ContextCompat.getDrawable(getParentActivity(), icon);
+            if (drawable == null) continue;
+            drawable = drawable.mutate();
+            drawable.setBounds(0, 0, AndroidUtilities.dp(16), AndroidUtilities.dp(16));
+            drawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlueIcon), PorterDuff.Mode.SRC_IN));
+            label.append(" ");
+            int iconStart = label.length();
+            label.append("\uFFFC");
+            label.setSpan(new android.text.style.ImageSpan(drawable, android.text.style.ImageSpan.ALIGN_BASELINE),
+                    iconStart, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         return label;
     }
 
@@ -13084,7 +13097,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         boolean number = "number".equals(field);
         // Keep the preview designation in the primary text, not only in a subtitle.
         // This is a local sample; real account data and link spans are never substituted.
-        cell.setTextAndValue("Vorschau · " + preview,
+        SpannableStringBuilder value = new SpannableStringBuilder("Vorschau · ");
+        int markerEnd = value.length();
+        value.append(preview);
+        value.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteGrayText)), 0, markerEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        value.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteBlueText)), markerEnd, value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        cell.setTextAndValue(value,
                 (number ? getString(R.string.PhoneMobile) : getString(R.string.Username)) + " · nur lokal",
                 position == numberRow || position == setUsernameRow);
         cell.setContentDescriptionValueFirst(false);
@@ -13475,7 +13493,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         results.addView(card, params);
         TextView tag = vibegramGiftCardText(context, "n.i.c.h.t", 13, 0xFFFFFFFF, Gravity.RIGHT);
         tag.setTypeface(AndroidUtilities.bold());
-        card.addView(tag);
+        card.addView(tag, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
         TextView notice = vibegramGiftCardText(context, "LOCAL PREVIEW · NO TRANSFER", 12, 0xFFFFFFFF, Gravity.CENTER);
         notice.setTypeface(AndroidUtilities.bold());
         GradientDrawable labelBackground = new GradientDrawable();
@@ -13483,25 +13501,33 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         labelBackground.setCornerRadius(AndroidUtilities.dp(8));
         notice.setBackground(labelBackground);
         notice.setPadding(padding, AndroidUtilities.dp(6), padding, AndroidUtilities.dp(6));
-        card.addView(notice);
+        notice.setMinHeight(AndroidUtilities.dp(40));
+        notice.setSingleLine(false);
+        card.addView(notice, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
         BackupImageView model = new BackupImageView(context);
         model.setAspectFit(true);
         model.getImageReceiver().setCurrentAccount(currentAccount);
         card.addView(model, LayoutHelper.createLinear(144, 144, Gravity.CENTER, 0, 8, 0, 8));
         TextView title = vibegramGiftCardText(context, "Loading collectible…", 18, 0xFFFFFFFF, Gravity.CENTER);
         title.setTypeface(AndroidUtilities.bold());
-        card.addView(title);
+        title.setPadding(padding, AndroidUtilities.dp(8), padding, AndroidUtilities.dp(4));
+        card.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         TextView details = vibegramGiftCardText(context, "", 14, 0xFFFFFFFF, Gravity.CENTER);
-        card.addView(details);
+        details.setPadding(padding, AndroidUtilities.dp(4), padding, AndroidUtilities.dp(8));
+        details.setLineSpacing(AndroidUtilities.dp(3), 1f);
+        card.addView(details, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         BackupImageView symbol = new BackupImageView(context);
         symbol.setAspectFit(true);
         symbol.getImageReceiver().setCurrentAccount(currentAccount);
         symbol.setVisibility(View.GONE);
         card.addView(symbol, LayoutHelper.createLinear(42, 42, Gravity.CENTER, 0, 4, 0, 4));
-        android.widget.Button open = new android.widget.Button(context);
-        open.setText("View original collectible");
+        TextView open = vibegramGiftCardText(context, "View original collectible", 14, 0xFFFFFFFF, Gravity.CENTER);
+        open.setTypeface(AndroidUtilities.bold());
+        open.setMinHeight(AndroidUtilities.dp(48));
+        open.setPadding(padding, AndroidUtilities.dp(8), padding, AndroidUtilities.dp(8));
+        open.setBackground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(16), 0xFF087F79, 0xFF06665F));
         open.setContentDescription("Open original collectible details, not a transfer");
-        card.addView(open, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        card.addView(open, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
         open.setOnClickListener(v -> {
             preview.dismiss();
             AndroidUtilities.runOnUIThread(() -> {
@@ -13550,6 +13576,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     // Text stays legible even on a bright collectible background.
                     details.setBackgroundColor(0xB0202124);
                     title.setBackgroundColor(0xB0202124);
+                    tag.setTextColor(0xFFFFFFFF);
                     tag.setBackgroundColor(0xB0202124);
                 }));
         requests.add(requestId);
@@ -13624,9 +13651,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         LinearLayout layout = vibegramRuleLayout();
         LinearLayout cards = new LinearLayout(getParentActivity());
         cards.setOrientation(LinearLayout.VERTICAL);
-        android.widget.ScrollView scroll = new android.widget.ScrollView(getParentActivity());
-        scroll.addView(cards);
-        layout.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 360));
+        // AlertDialog already owns a scrolling container. Nested fixed-height scroll views
+        // cause clipped cards and text overlap in the gallery.
+        layout.addView(cards, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
         builder.setTitle("VibeGram · Local gift gallery");
         builder.setMessage("LOCAL PREVIEW — not owned or received gifts.");
