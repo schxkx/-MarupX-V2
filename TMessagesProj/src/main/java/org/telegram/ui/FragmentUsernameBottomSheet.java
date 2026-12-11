@@ -55,6 +55,20 @@ public class FragmentUsernameBottomSheet {
         TL_fragment.TL_collectibleInfo info,
         Theme.ResourcesProvider resourcesProvider
     ) {
+        openInternal(context, type, name, owner, info, resourcesProvider, false);
+    }
+
+    /** Local design preview only. Never claims ownership or a Fragment purchase. */
+    public static void openLocalPreview(Context context, int type, String name,
+                                        TLRPC.User profile, Theme.ResourcesProvider resourcesProvider) {
+        if (profile == null || TextUtils.isEmpty(name)) return;
+        openInternal(context, type, name, profile, null, resourcesProvider, true);
+    }
+
+    private static void openInternal(Context context, int type, String name, TLObject owner,
+                                     TL_fragment.TL_collectibleInfo info,
+                                     Theme.ResourcesProvider resourcesProvider, boolean localPreview) {
+        if (!localPreview && info == null) return;
         BottomSheet sheet = new BottomSheet(context, false, resourcesProvider);
         sheet.fixNavigationBarKey(Theme.key_dialogBackground);
 
@@ -89,13 +103,18 @@ public class FragmentUsernameBottomSheet {
             ownerName = "";
         }
 
-        final String money = BillingController.getInstance().formatCurrency(info.amount, info.currency);
-        final String crypto_money = BillingController.getInstance().formatCurrency(info.crypto_amount, info.crypto_currency);
+        final String money = localPreview ? "" : BillingController.getInstance().formatCurrency(info.amount, info.currency);
+        final String crypto_money = localPreview ? "" : BillingController.getInstance().formatCurrency(info.crypto_amount, info.crypto_currency);
 
         String title;
         String message;
         String link;
-        if (type == TYPE_USERNAME) {
+        if (localPreview && (type == TYPE_USERNAME || type == TYPE_PHONE)) {
+            title = "Lokale Vorschau · " + (type == TYPE_USERNAME ? "@" + name : PhoneFormat.getInstance().format("+" + name))
+                    + "\nVorschau-Profil";
+            message = "Nur eine lokale Darstellung. Eigentum, Kaufdatum und Kaufpreis sind nicht bestätigt.";
+            link = null;
+        } else if (type == TYPE_USERNAME) {
             title = LocaleController.formatString(R.string.FragmentUsernameTitle, "@" + name);
             message = LocaleController.formatString(R.string.FragmentUsernameMessage, LocaleController.formatShortDateTime(info.purchase_date), crypto_money, TextUtils.isEmpty(money) ? "" : "(" + money + ")");
             link = MessagesController.getInstance(UserConfig.selectedAccount).linkPrefix + "/" + name;
@@ -116,7 +135,7 @@ public class FragmentUsernameBottomSheet {
             }
         } : null;
 
-        CharSequence titleSpanned = AndroidUtilities.replaceSingleTag(title, copy);
+        CharSequence titleSpanned = localPreview ? title : AndroidUtilities.replaceSingleTag(title, copy);
 
         final SpannableString tonIcon = new SpannableString("TON");
         ColoredImageSpan span = new ColoredImageSpan(R.drawable.mini_gram_16);
@@ -148,7 +167,8 @@ public class FragmentUsernameBottomSheet {
         ThemeBind.textColor(chipText, Theme.key_dialogTextBlack, resourcesProvider);
         chipText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         chipText.setSingleLine();
-        chipText.setText(Emoji.replaceEmoji(ownerName, chipText.getPaint().getFontMetricsInt(), false));
+        chipText.setText(Emoji.replaceEmoji(localPreview ? ownerName + " · Vorschau" : ownerName,
+                chipText.getPaint().getFontMetricsInt(), false));
         chipLayout.addView(chipText, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 37, 0, 10, 0));
 
         layout.addView(chipLayout, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 28, Gravity.CENTER_HORIZONTAL, 42, 10, 42, 18));
@@ -161,13 +181,22 @@ public class FragmentUsernameBottomSheet {
         layout.addView(descriptionView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 19));
 
         ButtonWithCounterView button = new ButtonWithCounterView(context, resourcesProvider).setRound();
-        button.setText(getString(R.string.FragmentUsernameOpen), false);
+        button.setText(localPreview ? "Fragment öffnen" : getString(R.string.FragmentUsernameOpen), false);
         button.setOnClickListener(v -> {
-            Browser.openUrl(context, info.url);
+            if (localPreview) {
+                Browser.openUrl(context, type == TYPE_USERNAME ? "https://fragment.com/username/" + name : "https://fragment.com/numbers");
+            } else {
+                Browser.openUrl(context, info.url);
+            }
         });
         layout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 6, 0, 6, 0));
 
-        if (copy != null) {
+        if (localPreview) {
+            ButtonWithCounterView close = new ButtonWithCounterView(context, resourcesProvider).setRound().setNeutral();
+            close.setText("Schließen", false);
+            close.setOnClickListener(v -> sheet.dismiss());
+            layout.addView(close, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 6, 6, 6, 0));
+        } else if (copy != null) {
             ButtonWithCounterView button2 = new ButtonWithCounterView(context, resourcesProvider).setRound().setNeutral();
             button2.setText(getString(type == TYPE_USERNAME ? R.string.FragmentUsernameCopy : R.string.FragmentPhoneCopy), false);
             button2.setOnClickListener(v -> {
