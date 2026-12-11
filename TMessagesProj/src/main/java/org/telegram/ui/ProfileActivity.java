@@ -4773,6 +4773,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return;
             }
             listView.stopScroll();
+            if (openVibegramInlineEditor(position)) return;
             if (position >= 0 && position == vibegramLocalProfileRow) {
                 showVibegramProfileEditor();
             } else if (position == affiliateRow) {
@@ -5114,6 +5115,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public boolean onItemClick(View view, int position) {
+                if (openVibegramInlineEditor(position)) return true;
                 if (position == versionRow) {
                     pressCount++;
                     if (pressCount >= 2 || BuildVars.DEBUG_PRIVATE_VERSION) {
@@ -8001,6 +8003,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean processOnClickOrPress(final int position, final View view, final float x, final float y) {
+        if (openVibegramInlineEditor(position)) return true;
         if (position == usernameRow || position == setUsernameRow) {
             final String username;
             final TLRPC.TL_username usernameObj;
@@ -11779,13 +11782,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 infoStartRow = rowCount;
-                if (!isBot && (hasPhone || !hasInfo)) {
+                if (!isBot && (hasPhone || !hasInfo || !vibegramInlineValue("number").isEmpty())) {
                     phoneRow = rowCount++;
                 }
                 if (userInfo != null && !TextUtils.isEmpty(userInfo.about)) {
                     userInfoRow = rowCount++;
                 }
-                if (user != null && username != null) {
+                if (user != null && (username != null || !vibegramInlineValue("usernames").isEmpty())) {
                     usernameRow = rowCount++;
                 }
                 if (userInfo != null) {
@@ -12480,7 +12483,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 avatarImage.setAnimateFromImageReceiver(fromAvatarImage.getImageReceiver());
             }
             {
-                nameTextView.setText(newString);
+                nameTextView.setText(vibegramPreviewHeader(newString));
                 if (simpleActionBar != null) {
                     simpleActionBar.setTitle(newString);
                 }
@@ -13029,47 +13032,75 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return userId + "_" + field;
     }
 
-    // The local values have their own visibly marked row; never overwrite Telegram identity fields.
-    private String vibegramProfileRowText() {
-        if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null) {
-            return "Lokale Vorschau nicht verfügbar";
-        }
+    // Local preview rendering only. Never assign to TLRPC.User or its username objects.
+    private String vibegramInlineValue(String field) {
+        if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null) return "";
+        String value = vibegramProfilePreviewPrefs().getString(vibegramPreviewKey(field), "");
+        // Prevent control characters and bidi overrides from obscuring the preview marker.
+        return value.replaceAll("[\\p{Cc}\\p{Cf}]", " ").trim();
+    }
+
+    private CharSequence vibegramPreviewHeader(CharSequence original) {
+        if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null) return original;
         SharedPreferences prefs = vibegramProfilePreviewPrefs();
-        StringBuilder values = new StringBuilder("VibeGram · Lokale Profilvorschau\nKeine offiziellen Abzeichen oder Kontodaten");
-        boolean premium = prefs.getBoolean(vibegramPreviewKey("premium"), false);
-        boolean verified = prefs.getBoolean(vibegramPreviewKey("verified"), false);
-        boolean major = prefs.getBoolean(vibegramPreviewKey("major"), false);
-        if (premium) values.append("\n\n★ Premium (Vorschau)");
-        if (verified) values.append("\n✓ Verifizierung (Vorschau)");
-        String[] keys = {"organization", "usernames", "number", "gifts"};
-        String[] labels = {"Organisation", "Benutzername", "Sammlernummer", "Geschenke"};
-        if (major) values.append("\n✦ Major (Vorschau)");
-        boolean hasValues = premium || verified || major;
-        for (int i = 0; i < keys.length; i++) {
-            String value = prefs.getString(vibegramPreviewKey(keys[i]), "");
-            if (!TextUtils.isEmpty(value)) {
-                values.append("\n\n").append(labels[i]).append(" (Vorschau): ").append(value);
-                hasValues = true;
-            }
-        }
-        if (!hasValues) values.append("\n\nKeine lokalen Änderungen gespeichert.");
-        return values.append("\n\nTippen zum Bearbeiten").toString();
+        StringBuilder symbols = new StringBuilder();
+        if (prefs.getBoolean(vibegramPreviewKey("premium"), false)) symbols.append(" ★");
+        if (prefs.getBoolean(vibegramPreviewKey("verified"), false)) symbols.append(" ✓");
+        if (prefs.getBoolean(vibegramPreviewKey("major"), false)) symbols.append(" ✦");
+        if (!vibegramInlineValue("organization").isEmpty()) symbols.append(" ◇");
+        if (symbols.length() == 0) return original;
+        SpannableStringBuilder label = new SpannableStringBuilder(original);
+        int start = label.length();
+        // Keep the marker before all simulated symbols, including when the name is ellipsized.
+        label.append(" · Vorschau").append(symbols);
+        label.setSpan(new android.text.style.RelativeSizeSpan(0.82f), start, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return label;
+    }
+
+    private String vibegramProfileRowText() {
+        return "VibeGram · Lokale Vorschau bearbeiten";
+    }
+
+    private String vibegramPreviewFieldForRow(int position) {
+        if (position < 0 || userId == 0 || currentEncryptedChat != null) return null;
+        if ((position == phoneRow || position == numberRow) && !vibegramInlineValue("number").isEmpty()) return "number";
+        if ((position == usernameRow || position == setUsernameRow) && !vibegramInlineValue("usernames").isEmpty()) return "usernames";
+        return null;
+    }
+
+    private boolean openVibegramInlineEditor(int position) {
+        String field = vibegramPreviewFieldForRow(position);
+        if (field == null) return false;
+        editVibegramPreviewField(field, "number".equals(field) ? "Collectible number (preview)" : "Usernames (preview)",
+                "number".equals(field) ? 40 : 120);
+        return true;
+    }
+
+    private boolean bindVibegramInlinePreview(TextDetailCell cell, int position) {
+        String field = vibegramPreviewFieldForRow(position);
+        if (field == null) return false;
+        String preview = vibegramInlineValue(field);
+        if (preview.isEmpty()) return false;
+        boolean number = "number".equals(field);
+        // Keep the preview designation in the primary text, not only in a subtitle.
+        // This is a local sample; real account data and link spans are never substituted.
+        cell.setTextAndValue("Vorschau · " + preview,
+                (number ? getString(R.string.PhoneMobile) : getString(R.string.Username)) + " · nur lokal",
+                position == numberRow || position == setUsernameRow);
+        cell.setContentDescriptionValueFirst(false);
+        return true;
     }
 
     private void refreshVibegramProfileRow() {
-        if (getParentActivity() == null || listAdapter == null || listView == null || vibegramLocalProfileRow < 0) return;
+        if (getParentActivity() == null || listAdapter == null || listView == null || isFinished) return;
         if (listView.isInLayout() || listView.isComputingLayout()) {
-            listView.post(() -> {
-                if (getParentActivity() != null && listAdapter != null && vibegramLocalProfileRow >= 0) {
-                    lastMeasuredContentWidth = 0;
-                    listAdapter.notifyItemChanged(vibegramLocalProfileRow);
-                    if (fragmentView != null) fragmentView.requestLayout();
-                }
-            });
+            listView.post(this::refreshVibegramProfileRow);
             return;
         }
+        updateRowsIds();
         lastMeasuredContentWidth = 0;
-        listAdapter.notifyItemChanged(vibegramLocalProfileRow);
+        listAdapter.notifyDataSetChanged();
+        updateProfileData(false);
         if (fragmentView != null) fragmentView.requestLayout();
     }
 
@@ -13170,7 +13201,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void editVibegramPreviewField(String field, String title, int maxLength) {
-        if (getParentActivity() == null) {
+        if (getParentActivity() == null || userId == 0 || currentEncryptedChat != null || isFinished) {
             return;
         }
         SharedPreferences prefs = vibegramProfilePreviewPrefs();
@@ -15145,6 +15176,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         detailCell.setTextAndValue(text, value, true);
                         detailCell.setContentDescriptionValueFirst(true);
                     }
+                    if (bindVibegramInlinePreview(detailCell, position)) {
+                        containsGift = false;
+                        containsQr = false;
+                    }
                     if (containsGift) {
                         Drawable drawable = ContextCompat.getDrawable(detailCell.getContext(), R.drawable.msg_input_gift);
                         drawable.setColorFilter(new PorterDuffColorFilter(dontApplyPeerColor(getContentColor(Theme.key_switch2TrackChecked), false), PorterDuff.Mode.MULTIPLY));
@@ -15830,7 +15865,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
-            if (holder.getItemViewType() == VIEW_TYPE_VIBEGRAM_LOCAL_PROFILE) return true;
+            if (holder.getItemViewType() == VIEW_TYPE_VIBEGRAM_LOCAL_PROFILE ||
+                    vibegramPreviewFieldForRow(holder.getAdapterPosition()) != null) return true;
             if (notificationRow != -1) {
                 int position = holder.getAdapterPosition();
                 return position == notificationRow || position == numberRow || position == privacyRow ||
