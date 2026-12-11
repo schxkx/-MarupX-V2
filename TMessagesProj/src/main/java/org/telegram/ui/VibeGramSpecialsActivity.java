@@ -36,7 +36,7 @@ import java.util.Date;
 
 public final class VibeGramSpecialsActivity extends UniversalFragment {
     private static final int ANIMATION=1, MUSIC=2, ANALYTICS=3, VOICE=4, GIF=5, SHOWCASE=6, THEMES=7, EDIT_THEME=8;
-    private static final int PICK_WAV=28740, PICK_IMAGE=28741, PICK_VIDEO=28742, LIVE_VOICE=9;
+    private static final int PICK_WAV=28740, PICK_IMAGE=28741, PICK_VIDEO=28742, LIVE_VOICE=9, MUSIC_SOURCE=10, MARKET=11;
     private int voiceEffect;
     private boolean closed;
     private static SharedPreferences prefs() {
@@ -50,6 +50,7 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
         items.add(UItem.asHeader("Profil und Musik"));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(ANIMATION,R.drawable.msg_gallery,"Animated Profile Studio",enabled(uid(),"animated")?"Aktiv · lokales Profilpanel":"Animation auswählen"));
         items.add(UItem.asCheck(MUSIC,"Live Music Profile · lokal").setChecked(enabled(uid(),"music")));
+        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(MUSIC_SOURCE,R.drawable.msg_settings_old,"Musikquelle",org.telegram.messenger.VibeGramMusicSources.sourceName(uid())));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(SHOWCASE,R.drawable.msg_openprofile,"Profile Showcase","Vorhandene lokale Collectible-Galerie"));
         items.add(UItem.asHeader("Chat und Medien"));
         items.add(UItem.asCheck(ANALYTICS,"Chat Analytics im Chatmenü").setChecked(enabled(uid(),"analytics")));
@@ -57,15 +58,18 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(LIVE_VOICE,R.drawable.msg_calls_regular,"Voice Changer · Mikrofon",org.telegram.messenger.VibeGramVoiceEffects.title(org.telegram.messenger.VibeGramVoiceEffects.selected(uid()))));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(GIF,R.drawable.msg_gallery,"GIF Studio","Bild, Video oder Orbit als GIF"));
         items.add(UItem.asHeader("Themes"));
+        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(MARKET,R.drawable.msg_background,"VibeGram Theme Marketplace","Online-Katalog · eigene VibeGram-Themes"));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(THEMES,R.drawable.msg_background,"Theme Browser","Nativer Telegram-Theme-Katalog"));
         items.add(VibeGramSettingsActivity.MenuRow.Factory.of(EDIT_THEME,R.drawable.msg_edit,"Theme erstellen / bearbeiten","Native Telegram-Theme-Werkzeuge"));
-        items.add(UItem.asShadow("Profilfunktionen sind nur auf diesem Gerät sichtbar. Kein eigener Online-Marktplatz und keine Spotify-Anbindung."));
+        items.add(UItem.asShadow("Profilfunktionen sind nur auf diesem Gerät sichtbar. Last.fm und Spotify sind optionale Musikquellen; Theme-Katalog über GitHub."));
     }
     @Override protected void onClick(UItem item, View view,int position,float x,float y) {
         if(getParentActivity()==null) return;
         switch(item.id) {
             case ANIMATION: animation(); break;
             case MUSIC: toggle("music"); break;
+            case MUSIC_SOURCE: chooseMusicSource(); break;
+            case MARKET: openMarketplace(); break;
             case ANALYTICS: toggle("analytics"); break;
             case VOICE: chooseVoice(); break;
             case LIVE_VOICE: chooseLiveVoice(); break;
@@ -94,6 +98,87 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
                 if(i<3)e.putInt(uid()+"_style",i);
                 e.apply();listView.adapter.update(true);
             }).show();
+    }
+    private void chooseMusicSource() {
+        if(uid()==0)return;
+        final long accountId=uid();
+        new AlertDialog.Builder(getParentActivity()).setTitle("Musikquelle")
+            .setItems(new CharSequence[]{"Telegram","Spotify (Android-Mediensitzung)","Last.fm (API-Key)"},(d,i)->{
+                if(i==2){configureLastFm(accountId);return;}
+                org.telegram.messenger.VibeGramMusicSources.setSource(accountId,i);
+                prefs().edit().putBoolean(accountId+"_music",true).apply();
+                listView.adapter.update(true);
+                if(i==1)new AlertDialog.Builder(getParentActivity()).setTitle("Spotify-Zugriff")
+                    .setMessage("Android benötigt Zugriff auf aktive Mediensitzungen über den Benachrichtigungszugriff. VibeGram liest nur den Spotify-Titel und Künstler, keine Benachrichtigungstexte. Zugriff kann jederzeit entzogen werden.")
+                    .setNegativeButton("Später",null).setPositiveButton("Android-Einstellungen",(a,b)->{
+                        try{getParentActivity().startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
+                        catch(Exception e){toast("Android-Einstellungen nicht verfügbar");}
+                    }).show();
+            }).show();
+    }
+    private void configureLastFm(long accountId){
+        Context c=getParentActivity();if(c==null)return;
+        LinearLayout form=new LinearLayout(c);form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(AndroidUtilities.dp(20),0,AndroidUtilities.dp(20),0);
+        android.widget.EditText user=new android.widget.EditText(c), key=new android.widget.EditText(c);
+        user.setSingleLine(true);user.setHint("Last.fm-Benutzername");
+        user.setText(org.telegram.messenger.VibeGramMusicSources.lastFmUser(accountId));
+        key.setSingleLine(true);key.setHint("Last.fm API-Key");
+        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        key.setText(org.telegram.messenger.VibeGramMusicSources.lastFmKey(accountId));
+        form.addView(user,new LinearLayout.LayoutParams(-1,-2));form.addView(key,new LinearLayout.LayoutParams(-1,-2));
+        new AlertDialog.Builder(c).setTitle("Last.fm").setMessage("Nur eigene oder ausdrücklich freigegebene Now-Playing-Daten. API-Key bleibt lokal.")
+            .setView(form).setNegativeButton("Abbrechen",null).setNeutralButton("Daten entfernen",(d,w)->{
+                org.telegram.messenger.VibeGramMusicSources.clearLastFm(accountId);listView.adapter.update(true);
+            }).setPositiveButton("Verbinden",(d,w)->{
+                String u=user.getText().toString().trim(),k=key.getText().toString().trim();
+                if(!u.matches("[A-Za-z0-9_-]{1,64}")||!k.matches("[A-Fa-f0-9]{32}")){toast("Benutzername oder API-Key ungültig");return;}
+                org.telegram.messenger.VibeGramMusicSources.setLastFm(accountId,u,k);
+                prefs().edit().putBoolean(accountId+"_music",true).apply();listView.adapter.update(true);
+            }).show();
+    }
+    private void openMarketplace(){
+        final Context app=getParentActivity().getApplicationContext();
+        toast("Online-Katalog wird geladen …");
+        org.telegram.messenger.VibeGramMusicSources.IO.execute(()->{
+            try{
+                org.json.JSONArray catalog=new org.json.JSONObject(org.telegram.messenger.VibeGramMusicSources.readHttps("https://raw.githubusercontent.com/schxkx/VibeGram/master/marketplace/catalog.json",256*1024,"raw.githubusercontent.com")).getJSONArray("themes");
+                java.util.ArrayList<String> names=new java.util.ArrayList<>(), paths=new java.util.ArrayList<>();
+                for(int i=0;i<Math.min(100,catalog.length());i++){
+                    org.json.JSONObject t=catalog.getJSONObject(i);
+                    String name=t.getString("name"),path=t.getString("file");
+                    if(!name.matches("[A-Za-z0-9 _-]{1,64}")||!path.matches("[A-Za-z0-9_-]{1,64}\\.attheme"))continue;
+                    names.add(name);paths.add(path);
+                }
+                AndroidUtilities.runOnUIThread(()->{
+                    if(closed||getParentActivity()==null)return;
+                    if(names.isEmpty()){toast("Katalog ist leer");return;}
+                    new AlertDialog.Builder(getParentActivity()).setTitle("VibeGram Theme Marketplace")
+                        .setItems(names.toArray(new CharSequence[0]),(d,i)->downloadTheme(app,names.get(i),paths.get(i))).show();
+                });
+            }catch(Exception e){AndroidUtilities.runOnUIThread(()->toast("Online-Katalog nicht erreichbar"));}
+        });
+    }
+    private void downloadTheme(Context app,String name,String path){
+        org.telegram.messenger.VibeGramMusicSources.IO.execute(()->{
+            File file=null;
+            try{
+                String data=org.telegram.messenger.VibeGramMusicSources.readHttps("https://raw.githubusercontent.com/schxkx/VibeGram/master/marketplace/themes/"+path,256*1024,"raw.githubusercontent.com");
+                // Catalog entries contain plain theme colors only, never executable code or wallpaper payloads.
+                if(data.isEmpty())throw new IOException();
+                for(String line:data.split("\\r?\\n"))if(!line.isEmpty()&&!line.matches("[A-Za-z0-9_]+=(#[A-Fa-f0-9]{6,8}|-?[0-9]{1,11})"))throw new IOException("Invalid theme");
+                file=new File(app.getCacheDir(),"market-"+System.currentTimeMillis()+".attheme");
+                try(FileOutputStream stream=new FileOutputStream(file)){stream.write(data.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+                final File result=file;
+                AndroidUtilities.runOnUIThread(()->{
+                    if(closed||getParentActivity()==null){result.delete();return;}
+                    org.telegram.ui.ActionBar.Theme.ThemeInfo info=org.telegram.ui.ActionBar.Theme.applyThemeFile(result,name,null,true);
+                    if(info==null){result.delete();toast("Theme konnte nicht geladen werden");return;}
+                    ThemePreviewActivity preview=new ThemePreviewActivity(info,true,ThemePreviewActivity.SCREEN_TYPE_PREVIEW,false,false);
+                    preview.setCurrentAccount(currentAccount);presentFragment(preview);
+                });
+            }catch(Exception e){if(file!=null)file.delete();AndroidUtilities.runOnUIThread(()->toast("Theme konnte nicht geladen werden"));}
+        });
     }
     private void chooseLiveVoice() {
         if(uid()==0)return;
@@ -261,12 +346,32 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
         }
     }
     public static final class NowPlayingView extends TextView{
+        private final long uid;
+        private long lastRequest;
+        private boolean pending;
         private final Runnable tick=new Runnable(){@Override public void run(){
-            MessageObject m=MediaController.getInstance().getPlayingMessageObject();
-            String info=m!=null&&m.isMusic()&&!MediaController.getInstance().isMessagePaused()?m.getMusicTitle()+" · "+m.getMusicAuthor():"Keine Musik in Telegram aktiv";
-            setText("♫ "+info+" · nur lokal");if(isAttachedToWindow())postDelayed(this,1500);
+            if(!isAttachedToWindow())return;
+            int source=org.telegram.messenger.VibeGramMusicSources.source(uid);
+            if(source==1){
+                setText("♫ "+org.telegram.messenger.VibeGramMusicSources.spotify(getContext())+" · nur lokal");
+            }else if(source==2){
+                if(!pending&&(lastRequest==0||SystemClock.elapsedRealtime()-lastRequest>=30000)){
+                    pending=true;lastRequest=SystemClock.elapsedRealtime();setText("♫ Last.fm wird aktualisiert …");
+                    org.telegram.messenger.VibeGramMusicSources.IO.execute(()->{
+                        String title=org.telegram.messenger.VibeGramMusicSources.lastFm(uid);
+                        AndroidUtilities.runOnUIThread(()->{
+                            pending=false;if(isAttachedToWindow()&&org.telegram.messenger.VibeGramMusicSources.source(uid)==2)setText("♫ "+title+" · nur lokal");
+                        });
+                    });
+                }
+            }else{
+                MessageObject m=MediaController.getInstance().getPlayingMessageObject();
+                String info=m!=null&&m.isMusic()&&!MediaController.getInstance().isMessagePaused()?m.getMusicTitle()+" · "+m.getMusicAuthor():"Keine Musik in Telegram aktiv";
+                setText("♫ "+info+" · nur lokal");
+            }
+            postDelayed(this,1500);
         }};
-        public NowPlayingView(Context c,int color){super(c);setTextColor(color);setTextSize(14);setPadding(0,AndroidUtilities.dp(8),0,AndroidUtilities.dp(8));}
+        public NowPlayingView(Context c,int color,long uid){super(c);this.uid=uid;setTextColor(color);setTextSize(14);setPadding(0,AndroidUtilities.dp(8),0,AndroidUtilities.dp(8));}
         @Override protected void onAttachedToWindow(){super.onAttachedToWindow();removeCallbacks(tick);post(tick);}
         @Override protected void onDetachedFromWindow(){removeCallbacks(tick);super.onDetachedFromWindow();}
     }
