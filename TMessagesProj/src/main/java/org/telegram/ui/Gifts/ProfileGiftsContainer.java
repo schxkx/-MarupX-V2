@@ -254,8 +254,114 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         private final android.content.SharedPreferences.OnSharedPreferenceChangeListener localListener =
                 this::onLocalPreferenceChanged;
 
+        private boolean showHiddenLocal;
+        private static final String LOCAL_HIDDEN_TOGGLE = "vibegram_hidden_toggle";
+
+        private android.content.SharedPreferences localStorage() {
+            return getContext().getSharedPreferences(
+                    "vibegram_profile_preview_" + parent.dialogId, Context.MODE_PRIVATE);
+        }
+
+        private String localKey(String field, String url) {
+            return parent.dialogId + "_giftmeta_" + field + "_" + url;
+        }
+
+        private boolean localFlag(String field, String url) {
+            return localStorage().getBoolean(localKey(field, url), false);
+        }
+
+        private String localCollection(String url) {
+            return localStorage().getString(localKey("collection", url), "");
+        }
+
+        private boolean validLocalAction(String url) {
+            return canShowLocalPreviews() && !reordering && localUrls.contains(url);
+        }
+
         private void onLocalPreferenceChanged(android.content.SharedPreferences prefs, String key) {
             if ((parent.dialogId + "_gifts").equals(key)) refreshLocalPreviews();
+            else if (key != null && key.startsWith(parent.dialogId + "_giftmeta_")) update(false);
+        }
+
+        private void setLocalFlag(String field, String url, boolean value) {
+            if (!validLocalAction(url)) return;
+            localStorage().edit().putBoolean(localKey(field, url), value).apply();
+            update(false);
+        }
+
+        private void setLocalCollection(String url, String name) {
+            if (!validLocalAction(url)) return;
+            String value = name.replaceAll("[\\p{Cc}\\p{Cf}]", "").trim();
+            localStorage().edit().putString(localKey("collection", url), value).apply();
+            update(false);
+        }
+
+        private void removeLocalGift(String url) {
+            if (!validLocalAction(url)) return;
+            new AlertDialog.Builder(getContext())
+                    .setTitle("Lokale Vorschau entfernen?")
+                    .setMessage("Nur diese lokale Vorschau wird entfernt. Das echte NFT bleibt unverändert.")
+                    .setNegativeButton("Abbrechen", null)
+                    .setPositiveButton("Entfernen", (d, w) -> {
+                        if (!validLocalAction(url)) return;
+                        java.util.LinkedHashSet<String> remaining = new java.util.LinkedHashSet<>(localUrls);
+                        remaining.remove(url);
+                        android.content.SharedPreferences.Editor editor = localStorage().edit();
+                        editor.putString(parent.dialogId + "_gifts", TextUtils.join("\n", remaining));
+                        editor.remove(localKey("hidden", url));
+                        editor.remove(localKey("pinned", url));
+                        editor.remove(localKey("collection", url));
+                        editor.apply();
+                        refreshLocalPreviews();
+                    }).show();
+        }
+
+        private boolean showLocalGiftMenu(LocalPreviewGift gift, View view) {
+            final String url = gift.url;
+            if (!validLocalAction(url)) return false;
+            final ItemOptions o = ItemOptions.makeOptions(parent.fragment, view, true);
+            parent.currentMenu = o;
+            o.add(R.drawable.msg_addfolder, "Zur lokalen Sammlung hinzufügen", () -> {
+                if (!validLocalAction(url)) return;
+                String current = localCollection(url);
+                parent.openEnterNameAlert(current.isEmpty() ? null : current, name -> setLocalCollection(url, name));
+            });
+            if (!localCollection(url).isEmpty()) {
+                o.add(R.drawable.msg_removefolder, "Aus lokaler Sammlung entfernen", () -> setLocalCollection(url, ""));
+            }
+            boolean pinned = localFlag("pinned", url);
+            o.add(pinned ? R.drawable.msg_unpin : R.drawable.msg_pin,
+                    pinned ? "Lokal lösen" : "Lokal anheften", () -> setLocalFlag("pinned", url, !pinned));
+            boolean hidden = localFlag("hidden", url);
+            o.add(hidden ? R.drawable.msg_message : R.drawable.menu_hide_gift,
+                    hidden ? "Lokal wieder anzeigen" : "Lokal verstecken", () -> setLocalFlag("hidden", url, !hidden));
+            o.add(R.drawable.msg_delete, "Lokale Vorschau entfernen", true, () -> removeLocalGift(url));
+            o.setGravity(Gravity.RIGHT);
+            o.setBlur(true);
+            o.allowMoveScrim();
+            int min = Math.min(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y);
+            o.animateToSize(min - dp(32), (int) (min * .6f));
+            o.hideScrimUnder();
+            o.forceBottom(true);
+            o.show();
+            return true;
+        }
+
+        private void addLocalGiftItems(ArrayList<UItem> items, java.util.List<String> urls) {
+            for (String url : urls) {
+                LocalPreviewGift gift = localPreviews.get(url);
+                if (gift != null) {
+                    items.add(LocalPreviewFactory.asGift(gift));
+                } else {
+                    items.add(TextFactory.asText(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider),
+                            Gravity.CENTER, 12, url.substring(url.lastIndexOf('/') + 1) + " · Vorschau"));
+                }
+            }
+        }
+
+        private UItem localSection(String title) {
+            return TextFactory.asBoldText(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider),
+                    Gravity.CENTER, 14, title);
         }
 
         private boolean canShowLocalPreviews() {
@@ -760,9 +866,9 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
             if (list == null)
                 return;
-            if (list.hasFilters() && list.gifts.size() <= 0 && list.endReached && !list.loading)
-                return;
             final boolean showLocal = canShowLocalPreviews() && !reordering && !localUrls.isEmpty();
+            if (!showLocal && list.hasFilters() && list.gifts.size() <= 0 && list.endReached && !list.loading)
+                return;
             final int spanCount = showLocal ? 3 : Math.max(1, list.totalCount == 0 ? 3 : Math.min(3, list.totalCount));
             if (list != null) {
                 int spanCountLeft = 3;
@@ -784,13 +890,34 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             }
             if (showLocal) {
                 items.add(UItem.asSpace(dp(12)));
-                items.add(TextFactory.asBoldText(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider),
-                        Gravity.CENTER, 14, "Lokale Vorschau · keine eigenen Geschenke"));
+                items.add(localSection("Lokale Vorschau · keine eigenen Geschenke"));
+                java.util.ArrayList<String> pinned = new java.util.ArrayList<>();
+                java.util.ArrayList<String> ordinary = new java.util.ArrayList<>();
+                java.util.ArrayList<String> hidden = new java.util.ArrayList<>();
+                java.util.LinkedHashMap<String, java.util.ArrayList<String>> groups = new java.util.LinkedHashMap<>();
                 for (String url : localUrls) {
-                    LocalPreviewGift gift = localPreviews.get(url);
-                    if (gift != null) items.add(LocalPreviewFactory.asGift(gift));
-                    else items.add(TextFactory.asText(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider),
-                            Gravity.CENTER, 12, url.substring(url.lastIndexOf('/') + 1) + " · Vorschau"));
+                    if (localFlag("hidden", url)) hidden.add(url);
+                    else if (localFlag("pinned", url)) pinned.add(url);
+                    else {
+                        String collection = localCollection(url);
+                        if (collection.isEmpty()) ordinary.add(url);
+                        else groups.computeIfAbsent(collection, k -> new java.util.ArrayList<>()).add(url);
+                    }
+                }
+                if (!pinned.isEmpty()) {
+                    items.add(localSection("Lokal angeheftet"));
+                    addLocalGiftItems(items, pinned);
+                }
+                addLocalGiftItems(items, ordinary);
+                for (java.util.Map.Entry<String, java.util.ArrayList<String>> group : groups.entrySet()) {
+                    items.add(localSection("Lokale Sammlung: " + group.getKey()));
+                    addLocalGiftItems(items, group.getValue());
+                }
+                if (!hidden.isEmpty()) {
+                    UItem toggle = localSection((showHiddenLocal ? "Versteckte Vorschauen ausblenden" : "Versteckte Vorschauen anzeigen") + " (" + hidden.size() + ")");
+                    toggle.object = LOCAL_HIDDEN_TOGGLE;
+                    items.add(toggle);
+                    if (showHiddenLocal) addLocalGiftItems(items, hidden);
                 }
             }
             if (parent.list == list) {
@@ -825,6 +952,13 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         }
 
         public void onItemClick(UItem item, View view, int position, float x, float y) {
+            if (LOCAL_HIDDEN_TOGGLE.equals(item.object)) {
+                if (canShowLocalPreviews() && !reordering) {
+                    showHiddenLocal = !showHiddenLocal;
+                    update(false);
+                }
+                return;
+            }
             if (item.object instanceof LocalPreviewGift) {
                 if (canShowLocalPreviews() && !reordering) {
                     org.telegram.messenger.browser.Browser.openUrl(getContext(), ((LocalPreviewGift) item.object).url);
@@ -887,6 +1021,9 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         }
 
         public boolean onItemLongPress(UItem item, View view, int position, float x, float y) {
+            if (item.object instanceof LocalPreviewGift) {
+                return showLocalGiftMenu((LocalPreviewGift) item.object, view);
+            }
             if (list == null) return false;
             if (view instanceof GiftSheet.GiftCell && item.object instanceof TL_stars.SavedStarGift) {
                 final GiftSheet.GiftCell cell = (GiftSheet.GiftCell) view;
