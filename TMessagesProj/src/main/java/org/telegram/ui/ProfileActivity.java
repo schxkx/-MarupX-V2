@@ -13404,7 +13404,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         int markerEnd = value.length();
         value.append(vibegramIdentityLink(field, identities[0]));
         value.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteGrayText)), 0, markerEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        CharSequence subtitle = (number ? getString(R.string.PhoneMobile) : getString(R.string.Username)) + " · nur lokal";
+        CharSequence subtitle = (number ? getString(R.string.AnonymousNumber) : getString(R.string.Username)) + " · nur lokal";
         if (!number && identities.length > 1) {
             SpannableStringBuilder extra = new SpannableStringBuilder();
             for (int i = 1; i < identities.length; i++) {
