@@ -13179,7 +13179,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         R.drawable.msg_admins);
 
             java.util.LinkedHashSet<String> urls = vibegramSavedGiftUrls();
+            urls.removeIf(url -> prefs.getBoolean(userId + "_giftmeta_hidden_" + url, false));
             if (urls.isEmpty()) return;
+            java.util.ArrayList<String> orderedUrls = new java.util.ArrayList<>(urls);
+            orderedUrls.sort((left, right) -> Boolean.compare(
+                    prefs.getBoolean(userId + "_giftmeta_pinned_" + right, false),
+                    prefs.getBoolean(userId + "_giftmeta_pinned_" + left, false)));
             TextView heading = caption("Geschenke · Nur lokal (" + urls.size() + ")", 15);
             heading.setTypeface(AndroidUtilities.bold());
             heading.setPadding(0, dp(16), 0, dp(8));
@@ -13195,7 +13200,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
             addView(scroll, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             int token = generation;
-            for (String url : urls) addGift(shelf, url, token);
+            for (String url : orderedUrls) addGift(shelf, url, token);
         }
 
         private void addGift(LinearLayout shelf, String url, int token) {
@@ -13403,6 +13408,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     SharedPreferences.Editor editor = prefs.edit();
                     for (String field : new String[]{"premium", "verified", "major", "organization", "gifts", "usernames", "number", "reply", "rules"}) {
                         editor.remove(vibegramPreviewKey(field));
+                    }
+                    for (String key : prefs.getAll().keySet()) {
+                        if (key.startsWith(userId + "_giftmeta_")) editor.remove(key);
                     }
                     editor.apply();
                     refreshVibegramProfileRow();
