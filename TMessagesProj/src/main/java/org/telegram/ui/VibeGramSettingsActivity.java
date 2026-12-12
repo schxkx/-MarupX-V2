@@ -36,6 +36,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     private static final int SPECIALS = 8;
     private static final int GHOST = 9;
     private static final int CHAT_EXTRAS = 10, APPEARANCE_EXTRAS = 11, DIAGNOSTICS = 12;
+    private static final int UZBEK_EXTRAS = 13, WEB_SHORTCUT = 14;
     private LocalSpeech activeSpeech;
 
     @Override
@@ -70,6 +71,10 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         items.add(MenuRow.Factory.of(CHAT_EXTRAS, R.drawable.msg_edit, "Chat & Nachrichten", "Reaktionen, Uhrzeit und Links"));
         items.add(MenuRow.Factory.of(APPEARANCE_EXTRAS, R.drawable.msg_gallery, "Design & Chatliste", "Vorschauen, Hinweise und Schaltflächen"));
         items.add(MenuRow.Factory.of(DIAGNOSTICS, R.drawable.msg_search, "Developer & Diagnose", "Netzwerk, Speicher und App-Informationen"));
+        items.add(MenuRow.Factory.of(UZBEK_EXTRAS, R.drawable.msg_customize, "UzbekGram Extras", "Sortierung, Kamera, Emojis, Web und Energiesparen"));
+        if (!org.telegram.messenger.VibeGramAdvanced.webShortcut().isEmpty()) {
+            items.add(MenuRow.Factory.of(WEB_SHORTCUT, R.drawable.msg_search, "Mein Web-Schnellzugriff", "Gespeicherte HTTPS-Seite öffnen"));
+        }
         items.add(UItem.asShadow("Developed by @marup\nTelegram base " + BuildVars.BUILD_VERSION_STRING));
     }
 
@@ -79,8 +84,15 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             showLocalSpeech();
             return;
         }
+        if (item.id == WEB_SHORTCUT) {
+            VibeGramUzbekExtrasActivity.openShortcut(getParentActivity());
+            return;
+        }
         final BaseFragment destination;
         switch (item.id) {
+            case UZBEK_EXTRAS:
+                destination = new VibeGramUzbekExtrasActivity();
+                break;
             case CHAT_EXTRAS:
                 destination = new VibeGramExtraSettingsActivity(0);
                 break;
@@ -115,6 +127,11 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     @Override
     protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
         return false;
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        if (listView != null && listView.adapter != null) listView.adapter.update(false);
     }
 
     @Override public void onFragmentDestroy() {

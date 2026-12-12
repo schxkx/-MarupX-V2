@@ -1505,6 +1505,11 @@ public class MessagesController extends BaseController implements NotificationCe
                 return 0;
             }
         }
+        if (VibeGramAdvanced.enabled("unread_first")) {
+            boolean unread1 = dialog1.unread_count > 0 || dialog1.unread_mark || dialog1.unread_mentions_count > 0;
+            boolean unread2 = dialog2.unread_count > 0 || dialog2.unread_mark || dialog2.unread_mentions_count > 0;
+            if (unread1 != unread2) return unread1 ? -1 : 1;
+        }
         MediaDataController mediaDataController = getMediaDataController();
         long date1 = DialogObject.getLastMessageOrDraftDate(dialog1, mediaDataController.getDraft(dialog1.id, 0));
         long date2 = DialogObject.getLastMessageOrDraftDate(dialog2, mediaDataController.getDraft(dialog2.id, 0));

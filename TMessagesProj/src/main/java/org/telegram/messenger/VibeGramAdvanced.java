@@ -21,7 +21,86 @@ public final class VibeGramAdvanced {
     public static boolean enabled(String key) {
         return ApplicationLoader.applicationContext != null && prefs().getBoolean(key, false);
     }
-    public static void set(String key, boolean value) { prefs().edit().putBoolean(key, value).apply(); }
+    public static void set(String key, boolean value) {
+        if (ApplicationLoader.applicationContext != null) prefs().edit().putBoolean(key, value).apply();
+    }
+
+    public static String webShortcut() {
+        return ApplicationLoader.applicationContext == null ? "" : prefs().getString("web_shortcut", "");
+    }
+
+    public static boolean validWebShortcut(String value) {
+        if (value == null || value.length() > 2048) return false;
+        try {
+            java.net.URI uri = new java.net.URI(value);
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
+                    && uri.getUserInfo() == null && (uri.getPort() == -1 || uri.getPort() == 443);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static void setWebShortcut(String value) {
+        if (ApplicationLoader.applicationContext != null && (value.isEmpty() || validWebShortcut(value))) {
+            prefs().edit().putString("web_shortcut", value).apply();
+        }
+    }
+
+    // Limited regular-expression grammar: no groups, braces, escapes or nested quantifiers.
+    // Preview input is bounded, so matching cannot stall the UI with untrusted messages.
+    public static java.util.regex.Pattern compilePreviewPattern(String value) {
+        if (value == null || value.isEmpty()) return null;
+        if (value.length() > 80) throw new IllegalArgumentException("Maximal 80 Zeichen");
+        int quantifiers = 0;
+        boolean inClass = false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '\\' || c == '(' || c == ')' || c == '{' || c == '}') {
+                throw new IllegalArgumentException("Gruppen, Escape-Sequenzen und Mengenangaben werden nicht unterstützt");
+            }
+            if (c == '[') {
+                if (inClass) throw new IllegalArgumentException("Keine verschachtelten Zeichenklassen");
+                inClass = true;
+            } else if (c == ']') {
+                inClass = false;
+            } else if (!inClass && (c == '*' || c == '+' || c == '?') && ++quantifiers > 1) {
+                throw new IllegalArgumentException("Nur ein Wiederholungszeichen pro Regel");
+            }
+        }
+        return java.util.regex.Pattern.compile(value, java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+    }
+
+    private static volatile String cachedPreviewRule;
+    private static volatile java.util.regex.Pattern cachedPreviewPattern;
+
+    public static String previewRule() {
+        return ApplicationLoader.applicationContext == null ? "" : prefs().getString("preview_regex", "");
+    }
+
+    public static void setPreviewRule(String value) {
+        compilePreviewPattern(value);
+        prefs().edit().putString("preview_regex", value).apply();
+    }
+
+    public static boolean hidePreview(CharSequence text) {
+        if (text == null || text.length() == 0) return false;
+        String rule = previewRule();
+        if (rule.isEmpty()) return false;
+        if (!rule.equals(cachedPreviewRule)) {
+            synchronized (VibeGramAdvanced.class) {
+                if (!rule.equals(cachedPreviewRule)) {
+                    try {
+                        cachedPreviewPattern = compilePreviewPattern(rule);
+                    } catch (IllegalArgumentException ex) {
+                        cachedPreviewPattern = null;
+                    }
+                    cachedPreviewRule = rule;
+                }
+            }
+        }
+        java.util.regex.Pattern pattern = cachedPreviewPattern;
+        return pattern != null && pattern.matcher(text.subSequence(0, Math.min(256, text.length())).toString()).find();
+    }
     public static void exportText(Context context, String text, boolean png) {
         if (Build.VERSION.SDK_INT < 29 || text == null || text.isEmpty()) return;
         final Context app = context.getApplicationContext();

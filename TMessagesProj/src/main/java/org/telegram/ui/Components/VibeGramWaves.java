@@ -51,7 +51,8 @@ public final class VibeGramWaves extends ColorDrawable {
         final boolean animate = target.isAttachedToWindow() && target.isShown()
                 && target.getWindowVisibility() == View.VISIBLE && target.hasWindowFocus()
                 && target.getGlobalVisibleRect(visible)
-                && (power == null || !power.isPowerSaveMode());
+                && (power == null || !power.isPowerSaveMode())
+                && !org.telegram.messenger.VibeGramAdvanced.enabled("static_waves");
         final boolean nowDark = Theme.isCurrentThemeDark();
         if (nowDark != dark) {
             dark = nowDark;

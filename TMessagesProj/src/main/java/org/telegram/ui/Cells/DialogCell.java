@@ -2824,6 +2824,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
 
         try {
+            if (message != null && !isFolderCell() && org.telegram.messenger.VibeGramAdvanced.hidePreview(messageString)) {
+                messageString = "Vorschau lokal gefiltert";
+                messageNameString = null;
+                thumbsCount = 0;
+                hasVideoThumb = false;
+            }
             CharSequence messageStringFinal;
             // Removing links and bold spans to get rid of underlining and boldness
             if (messageString instanceof Spannable) {
