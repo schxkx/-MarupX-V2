@@ -3955,6 +3955,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         });
 
         ContentView contentView = new ContentView(context);
+        org.telegram.ui.Components.VibeGramWaves.install(contentView);
         fragmentView = contentView;
 
         final PointF tmpPoint = new PointF();

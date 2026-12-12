@@ -259,9 +259,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
         };
 
+        org.telegram.ui.Components.VibeGramWaves.install(contentView);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         leftButtonIsBack = true; // the view may be rebuilt (theme, language): checkUi_menuItems swaps it to QR again
-        simpleActionBar.setTitle(getString(R.string.Settings));
+        simpleActionBar.setTitle("VibeGram");
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -323,7 +324,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         listView.setCaptureSectionsDecoratorAllowed(true);
         listView.adapter.setApplyBackground(false);
         listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        listView.setSectionsDrawBackground(false);
         BaseFragmentSimpleGlass.setListViewParams(listView, 0, 0, dp(12), additionNavigationBarHeight);
         listView.setClipToPadding(false);
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -356,6 +357,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         imageUpdater.setDelegate(this);
 
         topView = new FrameLayout(context);
+        android.graphics.drawable.GradientDrawable profileCard = new android.graphics.drawable.GradientDrawable();
+        profileCard.setColor(Theme.isCurrentThemeDark() ? 0xFF35272F : 0xFFFCE9E1);
+        profileCard.setCornerRadius(dp(24));
+        topView.setBackground(new android.graphics.drawable.InsetDrawable(profileCard, dp(12), dp(4), dp(12), dp(6)));
 
         // the avatar is drawn above the list, where it can hide into the camera cutout as in the profile;
         // this view in the list takes its touches, its place and its press scale
@@ -790,65 +795,65 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;
         if (walletAbove && getMessagesController().config.walletAvailable.get()) {
             final GramWallet wallet = GramWallet.getInstance(currentAccount);
-            items.add(VibeGramSettingsActivity.MenuRow.Factory.of(25, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet, TextCell.applyNewSpanTimed(getString(R.string.WalletAttachMoney), 1790679020), null, wallet.getBalance() > 0 ? GramWallet.formatGrams(wallet.getBalance()) : null));
+            items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(25, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet, TextCell.applyNewSpanTimed(getString(R.string.WalletAttachMoney), 1790679020), null, wallet.getBalance() > 0 ? GramWallet.formatGrams(wallet.getBalance()) : null));
             items.add(UItem.asShadow(null));
         }
 
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(ID_VIBEGRAM_SETTINGS, R.drawable.msg_permissions, "VibeGram Settings", "Developed by @marup"));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(ID_VIBEGRAM_SETTINGS, R.drawable.msg_permissions, "VibeGram Settings", "Developed by @marup"));
         items.add(UItem.asShadow(null));
 
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(1, R.drawable.msg_openprofile, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(2, R.drawable.msg_customize, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(3, R.drawable.msg2_policy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(5, R.drawable.msg2_notifications, getString(R.string.SettingsNotifications), getString(R.string.SettingsNotificationsInfo)));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(6, R.drawable.msg2_data, getString(R.string.SettingsData), getString(R.string.SettingsDataInfo)));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(7, R.drawable.msg2_folder, getString(R.string.SettingsFolders), getString(R.string.SettingsFoldersInfo)));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(8, R.drawable.msg2_devices, getString(R.string.SettingsDevices), getString(R.string.SettingsDevicesInfo)));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(9, R.drawable.msg2_battery, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(10, R.drawable.msg2_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(1, R.drawable.msg_openprofile, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(2, R.drawable.msg_customize, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(3, R.drawable.msg2_policy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(5, R.drawable.msg2_notifications, getString(R.string.SettingsNotifications), getString(R.string.SettingsNotificationsInfo)));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(6, R.drawable.msg2_data, getString(R.string.SettingsData), getString(R.string.SettingsDataInfo)));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(7, R.drawable.msg2_folder, getString(R.string.SettingsFolders), getString(R.string.SettingsFoldersInfo)));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(8, R.drawable.msg2_devices, getString(R.string.SettingsDevices), getString(R.string.SettingsDevicesInfo)));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(9, R.drawable.msg2_battery, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(10, R.drawable.msg2_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
 
         items.add(UItem.asShadow(null));
         if (!walletAbove && getMessagesController().config.walletAvailable.get()) {
             final GramWallet wallet = GramWallet.getInstance(currentAccount);
-            items.add(VibeGramSettingsActivity.MenuRow.Factory.of(25, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet, TextCell.applyNewSpanTimed(getString(R.string.WalletAttachMoney), 1790679020), null, wallet.getBalance() > 0 ? GramWallet.formatGrams(wallet.getBalance()) : null));
+            items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(25, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet, TextCell.applyNewSpanTimed(getString(R.string.WalletAttachMoney), 1790679020), null, wallet.getBalance() > 0 ? GramWallet.formatGrams(wallet.getBalance()) : null));
             items.add(UItem.asShadow(null));
         }
 
         if (!getMessagesController().premiumFeaturesBlocked()) {
-            items.add(VibeGramSettingsActivity.MenuRow.Factory.of(11, R.drawable.msg_premium_liststar, getString(R.string.TelegramPremium)));
+            items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(11, R.drawable.msg_premium_liststar, getString(R.string.TelegramPremium)));
         }
         if (getMessagesController().starsPurchaseAvailable()) {
             StarsController c = StarsController.getInstance(currentAccount);
             long balance = c.getBalance().amount;
-            items.add(VibeGramSettingsActivity.MenuRow.Factory.of(12, R.drawable.star_small_outline, getString(R.string.TelegramStars), null, c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : ""));
+            items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(12, R.drawable.star_small_outline, getString(R.string.TelegramStars), null, c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : ""));
         }
         final StarsController tonEarnings = StarsController.getTonInstance(currentAccount);
         final TL_stars.StarsAmount tonBalance = tonEarnings.getBalance();
         if (tonEarnings.balanceAvailable() && tonBalance.positive()) {
-            items.add(VibeGramSettingsActivity.MenuRow.Factory.of(13, R.drawable.filled_gram_earnings, getString(R.string.GramEarnings), null, StarsIntroActivity.formatStarsAmount(tonBalance, 0.85f, ' ')));
+            items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(13, R.drawable.filled_gram_earnings, getString(R.string.GramEarnings), null, StarsIntroActivity.formatStarsAmount(tonBalance, 0.85f, ' ')));
         }
 
         if (!getMessagesController().premiumFeaturesBlocked()) {
-            items.add(VibeGramSettingsActivity.MenuRow.Factory.of(15, R.drawable.msg_stats, getString(R.string.TelegramBusiness)));
+            items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(15, R.drawable.msg_stats, getString(R.string.TelegramBusiness)));
         }
         if (!getMessagesController().premiumPurchaseBlocked()) {
-            items.add(VibeGramSettingsActivity.MenuRow.Factory.of(16, R.drawable.msg_input_gift, getString(R.string.SendAGift)));
+            items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(16, R.drawable.msg_input_gift, getString(R.string.SendAGift)));
         }
         if (items.get(items.size() - 1).viewType != UniversalAdapter.VIEW_TYPE_SHADOW)
             items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(getString(R.string.SettingsHelp)));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(17, R.drawable.msg2_ask_question, getString(R.string.AskAQuestion)));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(18, R.drawable.msg2_help, getString(R.string.TelegramFAQ)));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(23, R.drawable.msg_permissions, getString(R.string.TelegramFeatures)));
-        items.add(VibeGramSettingsActivity.MenuRow.Factory.of(19, R.drawable.msg2_policy, getString(R.string.PrivacyPolicy)));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(17, R.drawable.msg2_ask_question, getString(R.string.AskAQuestion)));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(18, R.drawable.msg2_help, getString(R.string.TelegramFAQ)));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(23, R.drawable.msg_permissions, getString(R.string.TelegramFeatures)));
+        items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(19, R.drawable.msg2_policy, getString(R.string.PrivacyPolicy)));
 
         if (BuildVars.LOGS_ENABLED || BuildVars.DEBUG_PRIVATE_VERSION) {
             items.add(UItem.asShadow(null));
             items.add(UItem.asHeader(getString(R.string.SettingsDebug)));
-            items.add(VibeGramSettingsActivity.MenuRow.Factory.of(20, R.drawable.msg_view_file, getString(R.string.DebugSendLogs)));
-            items.add(VibeGramSettingsActivity.MenuRow.Factory.of(21, R.drawable.msg_view_file, getString(R.string.DebugSendLastLogs)));
-            items.add(VibeGramSettingsActivity.MenuRow.Factory.of(22, R.drawable.msg_delete, getString(R.string.DebugClearLogs)));
+            items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(20, R.drawable.msg_view_file, getString(R.string.DebugSendLogs)));
+            items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(21, R.drawable.msg_view_file, getString(R.string.DebugSendLastLogs)));
+            items.add(VibeGramSettingsActivity.MenuRow.MainFactory.of(22, R.drawable.msg_delete, getString(R.string.DebugClearLogs)));
         }
 
         items.add(UItem.asCustomShadow(versionView));

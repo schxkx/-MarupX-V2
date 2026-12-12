@@ -3485,6 +3485,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             private boolean ignoreLayout;
             private Paint grayPaint = new Paint();
+            private final org.telegram.ui.Components.VibeGramWaves vibeGramWaves = new org.telegram.ui.Components.VibeGramWaves(this);
 
             /**
              * The screen's background, drawn here only, once, under everything (the list, the media's pages and their
@@ -3497,19 +3498,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (transition <= 0f) {
                     return;
                 }
-                // backdropProgress is the transition's progress times the colours'
-                final float colored = backdrop.isReady() ? backdropProgress : 0f;
-                if (colored < 1f) {
-                    // the gray under the colours: its share of the screen is transition × (1 − colours)
-                    final float grayAlpha = Utilities.clamp01((transition - colored) / (1f - colored));
-                    if (grayAlpha > 0f) {
-                        grayPaint.setColor(Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundGray), grayAlpha));
-                        canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), grayPaint);
-                    }
-                }
-                if (colored > 0f) {
-                    backdrop.draw(canvas, colored);
-                }
+                vibeGramWaves.drawSurface(canvas, getMeasuredWidth(), getMeasuredHeight(), transition);
                 if (vibegramIsOwnProfile() && VibeGramSpecialsActivity.enabled(getUserConfig().getClientUserId(), "animated")) {
                     VibeGramSpecialsActivity.drawProfileParticles(canvas, getMeasuredWidth(), getMeasuredHeight(),
                             VibeGramSpecialsActivity.style(getUserConfig().getClientUserId()), transition);

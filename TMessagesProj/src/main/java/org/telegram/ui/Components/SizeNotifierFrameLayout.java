@@ -39,6 +39,14 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
 
     private Rect rect = new Rect();
     private Drawable backgroundDrawable;
+    private VibeGramWaves vibeGramChatWaves;
+
+    private Drawable vibeGramChatWallpaper(Drawable original) {
+        if (!(this instanceof org.telegram.ui.ChatActivity.ChatActivityFragmentView)) return original;
+        if (vibeGramChatWaves == null) vibeGramChatWaves = new VibeGramWaves(this);
+        vibeGramChatWaves.setAnimationView(backgroundView);
+        return vibeGramChatWaves;
+    }
     private boolean backgroundMotion;
     private Drawable oldBackgroundDrawable;
     private boolean oldBackgroundMotion;
@@ -117,8 +125,8 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
                 }
                 return;
             }
-            Drawable newDrawable = getNewDrawable();
-            boolean newMotion = getNewDrawableMotion();
+            Drawable newDrawable = vibeGramChatWallpaper(getNewDrawable());
+            boolean newMotion = !(newDrawable instanceof VibeGramWaves) && getNewDrawableMotion();
             if (newDrawable != backgroundDrawable && newDrawable != null) {
                 if (Theme.isAnimatingColor()) {
                     oldBackgroundDrawable = backgroundDrawable;
@@ -444,6 +452,8 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
 
 
     public void setBackgroundImage(Drawable bitmap, boolean motion) {
+        bitmap = vibeGramChatWallpaper(bitmap);
+        if (bitmap instanceof VibeGramWaves) motion = false;
         if (backgroundDrawable == bitmap) {
             return;
         }
@@ -451,6 +461,7 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
             addView(backgroundView = new BackgroundView(getContext()), 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             addView(giftContainer = new GiftContainer(getContext()), 1, new FrameLayout.LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT));
             giftView = giftContainer.gift;
+            if (vibeGramChatWaves != null) vibeGramChatWaves.setAnimationView(backgroundView);
             checkLayerType();
         }
         if (backgroundDrawable instanceof MotionBackgroundDrawable) {

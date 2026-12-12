@@ -47,6 +47,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     public View createView(Context context) {
         setHasOwnBackground(true);
         View view = super.createView(context);
+        org.telegram.ui.Components.VibeGramWaves.install(view);
         listView.setSections();
         listView.setSectionsDrawBackground(true);
         return view;
@@ -456,15 +457,22 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         private final TextView valueView;
         private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean divider;
+        private final boolean mainMenu;
+        private final Paint cardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         public MenuRow(Context context, Theme.ResourcesProvider resourcesProvider) {
+            this(context, resourcesProvider, false);
+        }
+
+        private MenuRow(Context context, Theme.ResourcesProvider resourcesProvider, boolean mainMenu) {
             super(context);
+            this.mainMenu = mainMenu;
             this.resourcesProvider = resourcesProvider;
             setOrientation(HORIZONTAL);
             setLayoutParams(new androidx.recyclerview.widget.RecyclerView.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
             setGravity(Gravity.CENTER_VERTICAL);
             setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-            setPaddingRelative(dp(18), dp(10), dp(16), dp(10));
+            setPaddingRelative(dp(mainMenu ? 30 : 18), dp(mainMenu ? 16 : 10), dp(mainMenu ? 26 : 16), dp(mainMenu ? 16 : 10));
             setMinimumHeight(dp(52));
             setWillNotDraw(false);
 
@@ -523,7 +531,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             titleView.setText(item.text);
             subtitleView.setText(item.subtext);
             subtitleView.setVisibility(TextUtils.isEmpty(item.subtext) ? GONE : VISIBLE);
-            setMinimumHeight(dp(TextUtils.isEmpty(item.subtext) ? 52 : 64));
+            setMinimumHeight(dp(mainMenu ? (TextUtils.isEmpty(item.subtext) ? 66 : 78) : (TextUtils.isEmpty(item.subtext) ? 52 : 64)));
             valueView.setText(item.textValue);
             valueView.setVisibility(TextUtils.isEmpty(item.textValue) ? GONE : VISIBLE);
             StringBuilder description = new StringBuilder(item.text == null ? "" : item.text);
@@ -535,7 +543,7 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         }
 
         @Override public void updateColors() {
-            int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueIcon, resourcesProvider);
+            int accent = mainMenu ? (Theme.isCurrentThemeDark() ? 0xFFFFAA98 : 0xFFBA4938) : Theme.getColor(Theme.key_windowBackgroundWhiteBlueIcon, resourcesProvider);
             iconView.setColorFilter(accent);
             valueView.setTextColor(accent);
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
@@ -560,11 +568,45 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
         }
 
         @Override protected void onDraw(Canvas canvas) {
+            if (mainMenu) {
+                cardPaint.setStyle(Paint.Style.FILL);
+                cardPaint.setColor(Theme.isCurrentThemeDark() ? 0xF5262934 : 0xF5FFFDFC);
+                canvas.drawRoundRect(dp(10), dp(4), getWidth() - dp(10), getHeight() - dp(4), dp(19), dp(19), cardPaint);
+                cardPaint.setStyle(Paint.Style.STROKE);
+                cardPaint.setStrokeWidth(dp(1));
+                cardPaint.setColor(Theme.isCurrentThemeDark() ? 0xFF3A3C48 : 0xFFF0E1DB);
+                canvas.drawRoundRect(dp(10), dp(4), getWidth() - dp(10), getHeight() - dp(4), dp(19), dp(19), cardPaint);
+                cardPaint.setStyle(Paint.Style.FILL);
+            }
             super.onDraw(canvas);
-            if (divider) {
+            if (divider && !mainMenu) {
                 float start = LocaleController.isRTL ? 0 : dp(60);
                 float end = LocaleController.isRTL ? getWidth() - dp(60) : getWidth();
                 if (end > start) canvas.drawRect(start, getHeight() - 1, end, getHeight(), dividerPaint);
+            }
+        }
+
+        public static final class MainFactory extends UItem.UItemFactory<MenuRow> {
+            static { setup(new MainFactory()); }
+            @Override public MenuRow createView(Context context, RecyclerListView listView, int currentAccount, int classGuid, Theme.ResourcesProvider resourcesProvider) {
+                return new MenuRow(context, resourcesProvider, true);
+            }
+            @Override public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
+                ((MenuRow) view).bind(item, false);
+            }
+            @Override public boolean contentsEquals(UItem a, UItem b) {
+                return a.itemEquals(b) && a.enabled == b.enabled;
+            }
+            public static UItem of(int id, int icon, CharSequence title) { return of(id, icon, title, null, null); }
+            public static UItem of(int id, int icon, CharSequence title, CharSequence subtitle) { return of(id, icon, title, subtitle, null); }
+            public static UItem of(int id, int icon, CharSequence title, CharSequence subtitle, CharSequence value) {
+                UItem item = UItem.ofFactory(MainFactory.class);
+                item.id = id;
+                item.iconResId = icon;
+                item.text = title;
+                item.subtext = subtitle;
+                item.textValue = value;
+                return item;
             }
         }
 

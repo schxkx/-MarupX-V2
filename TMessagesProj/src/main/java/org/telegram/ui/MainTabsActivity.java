@@ -366,6 +366,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public View createView(Context context) {
         super.createView(context);
+        org.telegram.ui.Components.VibeGramWaves.install(fragmentView);
         tabletLayout = false;
 
         tabsView = new MainTabsLayout(context, resourceProvider);
