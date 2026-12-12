@@ -8667,9 +8667,8 @@ public class MessagesController extends BaseController implements NotificationCe
                                 offlineSent = false;
                                 statusSettingState = 0;
                             } else {
-                                if (lastStatusUpdateTime != 0) {
-                                    lastStatusUpdateTime += 5000;
-                                }
+                                statusSettingState = 0;
+                                lastStatusUpdateTime = System.currentTimeMillis() - 50000;
                             }
                             statusRequest = 0;
                         });
@@ -8686,6 +8685,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (error == null) {
                         offlineSent = true;
                     } else {
+                        statusSettingState = 0;
                         if (lastStatusUpdateTime != 0) {
                             lastStatusUpdateTime += 5000;
                         }

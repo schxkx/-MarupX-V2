@@ -61,10 +61,8 @@ public abstract class UniversalFragment extends BaseFragment {
                 );
             }
         };
-        if (!useSimpleActionBar()) {
-            // simple screens: the sectioned list draws the screen background itself
-            ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray);
-        }
+        // The shared waves sit behind the normal settings controls and sections.
+        VibeGramWaves.install(contentView);
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick) {
             @Override

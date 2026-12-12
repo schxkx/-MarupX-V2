@@ -20,6 +20,10 @@ import org.telegram.ui.Components.UniversalFragment;
 
 /** Independent Android implementations of documented Forkgram/Goldgram and Mikogram ideas. */
 public final class VibeGramExtraSettingsActivity extends UniversalFragment {
+    @Override public void onResume() {
+        super.onResume();
+        if (listView != null && listView.adapter != null) listView.adapter.update(false);
+    }
     private final int page;
     public VibeGramExtraSettingsActivity(int page) { this.page = page; }
     private static final String[] KEYS = {
@@ -62,7 +66,7 @@ public final class VibeGramExtraSettingsActivity extends UniversalFragment {
         int i=item.id-100;
         if (page < 2 && i>=0 && i<KEYS.length && (page==0?i<4:i>=4)) {
             VibeGramAdvanced.set(KEYS[i],!VibeGramAdvanced.enabled(KEYS[i]));
-            listView.adapter.update(true);
+            listView.adapter.update(false);
             return;
         }
         if(page!=2 || getParentActivity()==null) return;

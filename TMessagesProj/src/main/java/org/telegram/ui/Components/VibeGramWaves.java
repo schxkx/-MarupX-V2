@@ -60,13 +60,15 @@ public final class VibeGramWaves extends ColorDrawable {
             setAlpha(opacity);
         }
         final float phase = animate ? (SystemClock.uptimeMillis() % 16000L) / 16000f * 6.2831855f : 0f;
-        final int save = canvas.save();
+        final int save = alpha < 1f
+                ? canvas.saveLayerAlpha(0, 0, width, height, Math.round(255f * alpha))
+                : canvas.save();
         canvas.clipRect(0, 0, width, height);
-        color(dark ? 0xFF171922 : 0xFFFBF5F1, alpha);
+        color(dark ? 0xFF171922 : 0xFFFBF5F1, 1f);
         canvas.drawRect(0, 0, width, height, paint);
-        wave(canvas, width, height, .73f, .045f, phase, dark ? 0xFF35272F : 0xFFF9E6DF, alpha);
-        wave(canvas, width, height, .86f, .075f, phase + 1.8f, dark ? 0xFF75444A : 0xFFFFAA98, alpha);
-        wave(canvas, width, height, .96f, .036f, phase + 3.2f, dark ? 0xFF272B3E : 0xFF343E58, alpha);
+        wave(canvas, width, height, .73f, .045f, phase, dark ? 0xFF35272F : 0xFFF9E6DF, 1f);
+        wave(canvas, width, height, .86f, .075f, phase + 1.8f, dark ? 0xFF75444A : 0xFFFFAA98, 1f);
+        wave(canvas, width, height, .96f, .036f, phase + 3.2f, dark ? 0xFF272B3E : 0xFF343E58, 1f);
         canvas.restoreToCount(save);
         if (animate) target.postInvalidateDelayed(33L);
     }

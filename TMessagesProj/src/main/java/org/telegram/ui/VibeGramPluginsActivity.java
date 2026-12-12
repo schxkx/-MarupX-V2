@@ -74,7 +74,7 @@ public final class VibeGramPluginsActivity extends UniversalFragment {
     }
 
     private void refresh() {
-        if (!destroyed && listView != null) listView.adapter.update(true);
+        if (!destroyed && listView != null && listView.adapter != null) listView.adapter.update(false);
     }
 
     private void message(String title, String detail) {

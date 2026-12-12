@@ -35,6 +35,10 @@ import java.text.DateFormat;
 import java.util.Date;
 
 public final class VibeGramSpecialsActivity extends UniversalFragment {
+    @Override public void onResume() {
+        super.onResume();
+        if (listView != null && listView.adapter != null) listView.adapter.update(false);
+    }
     private static final int ANIMATION=1, MUSIC=2, ANALYTICS=3, VOICE=4, GIF=5, SHOWCASE=6, THEMES=7, EDIT_THEME=8;
     private static final int PICK_WAV=28740, PICK_IMAGE=28741, PICK_VIDEO=28742, LIVE_VOICE=9, MUSIC_SOURCE=10, MARKET=11;
     private int voiceEffect;
@@ -88,7 +92,7 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
     @Override public void onFragmentDestroy(){closed=true;super.onFragmentDestroy();}
     private void toggle(String key) {
         if(uid()==0)return;
-        prefs().edit().putBoolean(uid()+"_"+key,!enabled(uid(),key)).apply();listView.adapter.update(true);
+        prefs().edit().putBoolean(uid()+"_"+key,!enabled(uid(),key)).apply();listView.adapter.update(false);
     }
     private void animation() {
         if(uid()==0)return;
@@ -96,7 +100,7 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
             .setItems(new CharSequence[]{"Neon Türkis","Violett","Gold","Deaktivieren"},(d,i)->{
                 SharedPreferences.Editor e=prefs().edit().putBoolean(uid()+"_animated",i<3);
                 if(i<3)e.putInt(uid()+"_style",i);
-                e.apply();listView.adapter.update(true);
+                e.apply();listView.adapter.update(false);
             }).show();
     }
     private void chooseMusicSource() {
@@ -107,7 +111,7 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
                 if(i==2){configureLastFm(accountId);return;}
                 org.telegram.messenger.VibeGramMusicSources.setSource(accountId,i);
                 prefs().edit().putBoolean(accountId+"_music",true).apply();
-                listView.adapter.update(true);
+                listView.adapter.update(false);
                 if(i==1)new AlertDialog.Builder(getParentActivity()).setTitle("Spotify-Zugriff")
                     .setMessage("Android benötigt Zugriff auf aktive Mediensitzungen über den Benachrichtigungszugriff. VibeGram liest nur den Spotify-Titel und Künstler, keine Benachrichtigungstexte. Zugriff kann jederzeit entzogen werden.")
                     .setNegativeButton("Später",null).setPositiveButton("Android-Einstellungen",(a,b)->{
@@ -129,12 +133,12 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
         form.addView(user,new LinearLayout.LayoutParams(-1,-2));form.addView(key,new LinearLayout.LayoutParams(-1,-2));
         new AlertDialog.Builder(c).setTitle("Last.fm").setMessage("Nur eigene oder ausdrücklich freigegebene Now-Playing-Daten. API-Key bleibt lokal.")
             .setView(form).setNegativeButton("Abbrechen",null).setNeutralButton("Daten entfernen",(d,w)->{
-                org.telegram.messenger.VibeGramMusicSources.clearLastFm(accountId);listView.adapter.update(true);
+                org.telegram.messenger.VibeGramMusicSources.clearLastFm(accountId);listView.adapter.update(false);
             }).setPositiveButton("Verbinden",(d,w)->{
                 String u=user.getText().toString().trim(),k=key.getText().toString().trim();
                 if(!u.matches("[A-Za-z0-9_-]{1,64}")||!k.matches("[A-Fa-f0-9]{32}")){toast("Benutzername oder API-Key ungültig");return;}
                 org.telegram.messenger.VibeGramMusicSources.setLastFm(accountId,u,k);
-                prefs().edit().putBoolean(accountId+"_music",true).apply();listView.adapter.update(true);
+                prefs().edit().putBoolean(accountId+"_music",true).apply();listView.adapter.update(false);
             }).show();
     }
     private void openMarketplace(){
@@ -185,7 +189,7 @@ public final class VibeGramSpecialsActivity extends UniversalFragment {
         new AlertDialog.Builder(getParentActivity()).setTitle("Voice Changer · neue Sprachnachrichten")
                 .setItems(new CharSequence[]{"Original","Roboter","Radio","Warm"},(d,i)->{
                     org.telegram.messenger.VibeGramVoiceEffects.set(uid(),i);
-                    listView.adapter.update(true);
+                    listView.adapter.update(false);
                 }).show();
     }
     private void chooseVoice() {

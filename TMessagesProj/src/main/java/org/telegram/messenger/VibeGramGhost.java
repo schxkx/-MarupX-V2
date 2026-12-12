@@ -16,8 +16,19 @@ public final class VibeGramGhost {
     public static void set(int account, String key, boolean value) {
         if (ApplicationLoader.applicationContext == null || UserConfig.getInstance(account).getClientUserId() == 0) return;
         SharedPreferences.Editor editor = prefs(account).edit().putBoolean(key, value);
-        if (value && key.equals("always")) editor.putBoolean("random", false);
-        if (value && key.equals("random")) editor.putBoolean("always", false);
+        // The visibility options are mutually exclusive when Ghost Mode is active.
+        if (value && key.equals("always")) {
+            editor.putBoolean("random", false);
+            if (get(account, "enabled")) editor.putBoolean("online", false);
+        }
+        if (value && key.equals("random")) {
+            editor.putBoolean("always", false);
+            if (get(account, "enabled")) editor.putBoolean("online", false);
+        }
+        if (value && (key.equals("online") && get(account, "enabled")
+                || key.equals("enabled") && get(account, "online"))) {
+            editor.putBoolean("always", false).putBoolean("random", false);
+        }
         editor.apply();
     }
     public static boolean hidden(int account, String key) { return get(account, "enabled") && get(account, key); }

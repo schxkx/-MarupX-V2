@@ -313,6 +313,11 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
     }
 
     public static final class AdvancedActivity extends UniversalFragment {
+        @Override public void onResume() {
+            super.onResume();
+            if (listView != null && listView.adapter != null) listView.adapter.update(false);
+        }
+
         private static final String[] KEYS = {"download", "upload", "notes", "first", "double_edit", "dust", "message_menu", "sticker_confirm", "gif_confirm"};
         private static final String[] LABELS = {"Download-Boost (experimentell)", "Upload-Boost (experimentell)", "Chatnotizen", "Zur ältesten Nachricht springen", "Doppeltippen zum Bearbeiten", "Staubeffekt zusätzlich aktivieren", "Nachrichtenmenü: ID, TXT, PNG", "Sticker vor dem Senden bestätigen", "GIF vor dem Senden bestätigen"};
         @Override protected CharSequence getTitle() { return "Advanced Features"; }
@@ -325,12 +330,17 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             int i = item.id - 100;
             if (i < 0 || i >= KEYS.length) return;
             org.telegram.messenger.VibeGramAdvanced.set(KEYS[i], !org.telegram.messenger.VibeGramAdvanced.enabled(KEYS[i]));
-            listView.adapter.update(true);
+            listView.adapter.update(false);
         }
         @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) { return false; }
     }
 
     public static final class GhostActivity extends UniversalFragment {
+        @Override public void onResume() {
+            super.onResume();
+            if (listView != null && listView.adapter != null) listView.adapter.update(false);
+        }
+
         private static final String[] KEYS = {"online", "read", "typing", "record", "upload", "story", "read_reply", "read_send"};
         private static final String[] TITLES = {"Online-Status verbergen", "Lesebestätigungen verbergen", "Tippstatus verbergen", "Aufnahmestatus verbergen", "Uploadstatus verbergen", "Story-Aufrufe verbergen (experimentell)", "Beim Antworten als gelesen markieren", "Beim Senden als gelesen markieren"};
         @Override protected CharSequence getTitle() { return "Ghost Mode"; }
@@ -348,13 +358,13 @@ public final class VibeGramSettingsActivity extends UniversalFragment {
             items.add(UItem.asCheck(2, "Immer online (solange Prozess aktiv)").setChecked(org.telegram.messenger.VibeGramGhost.get(currentAccount, "always")));
             items.add(UItem.asCheck(3, "Wechselnder Online-Status (experimentell)").setChecked(org.telegram.messenger.VibeGramGhost.get(currentAccount, "random")));
             items.add(UItem.asCheck(4, "Ghost-Schnellschalter im Chatmenü").setChecked(org.telegram.messenger.VibeGramGhost.get(currentAccount, "button")));
-            items.add(UItem.asShadow("Nur diese App. Andere Geräte, Serververhalten und Medien-Lesestatus können Aktivität offenlegen. Leseregeln beim Senden gelten für normale Einzelchats, nicht Secret Chats. Ausstehende Bestätigungen nur im Arbeitsspeicher. Story-Schutz experimentell. Chatmenü nach erneutem Öffnen aktualisiert."));
+            items.add(UItem.asShadow("Online verbergen und die beiden Online-Modi schließen sich aus. Nur diese App. Andere Geräte, Serververhalten und Medien-Lesestatus können Aktivität offenlegen. Leseregeln beim Senden gelten für normale Einzelchats, nicht Secret Chats. Ausstehende Bestätigungen nur im Arbeitsspeicher. Story-Schutz experimentell. Chatmenü nach erneutem Öffnen aktualisiert."));
         }
         @Override protected void onClick(UItem item, View view, int position, float x, float y) {
             String key = item.id == 1 ? "enabled" : item.id == 2 ? "always" : item.id == 3 ? "random" : item.id == 4 ? "button" : item.id >= 100 && item.id < 100+KEYS.length ? KEYS[item.id-100] : null;
             if (key == null) return;
             org.telegram.messenger.VibeGramGhost.set(currentAccount, key, !org.telegram.messenger.VibeGramGhost.get(currentAccount,key));
-            listView.adapter.update(true);
+            listView.adapter.update(false);
         }
         @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) { return false; }
     }
