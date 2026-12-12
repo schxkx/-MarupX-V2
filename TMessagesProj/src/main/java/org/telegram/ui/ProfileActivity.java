@@ -13128,8 +13128,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 && vibegramInlineValue("number").isEmpty()) return original;
         SpannableStringBuilder label = new SpannableStringBuilder(original);
         int start = label.length();
-        // Explicit preview marker remains before all local icons; official account badges are unchanged.
-        label.append(" · Vorschau");
+        // Local display marker; official account badges are unchanged.
+        label.append(" ★ lokal");
         label.setSpan(new android.text.style.RelativeSizeSpan(0.78f), start, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         label.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteGrayText)), start, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         for (int icon : icons) {
@@ -13238,7 +13238,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             lp.topMargin = dp(8);
             lp.rightMargin = dp(8);
             shelf.addView(card, lp);
-            TextView tag = vibegramGiftCardText(getContext(), "LOKALE VORSCHAU", 10, 0xFFFFFFFF, Gravity.CENTER);
+            TextView tag = vibegramGiftCardText(getContext(), "★ lokal", 10, 0xFFFFFFFF, Gravity.CENTER);
             tag.setBackgroundColor(0xFF202124);
             card.addView(tag, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             BackupImageView model = new BackupImageView(getContext());
@@ -13375,6 +13375,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return span;
     }
 
+    private void vibegramAppendLocalStar(SpannableStringBuilder text, boolean before) {
+        int start = text.length();
+        text.append(before ? "★ " : " ★");
+        text.setSpan(new android.text.style.RelativeSizeSpan(0.78f), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteGrayText)), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
     private boolean bindVibegramInlinePreview(TextDetailCell cell, int position) {
         String field = vibegramPreviewFieldForRow(position);
         if (field == null) return false;
@@ -13384,23 +13391,24 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (!formatted.isEmpty()) preview = formatted;
         boolean number = "number".equals(field);
         String[] identities = number || formatted.isEmpty() ? new String[]{preview} : preview.split(", ");
-        // Keep the local marker in the primary line; each identity has its own read-only detail sheet.
-        SpannableStringBuilder value = new SpannableStringBuilder("Vorschau · ");
-        int markerEnd = value.length();
+        // Compact star marker; the subtitle explains its local-only meaning.
+        SpannableStringBuilder value = new SpannableStringBuilder();
+        if (number) vibegramAppendLocalStar(value, true);
         value.append(vibegramIdentityLink(field, identities[0]));
-        value.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteGrayText)), 0, markerEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        CharSequence subtitle = (number ? getString(R.string.AnonymousNumber) : getString(R.string.Username)) + " · nur lokal";
+        if (!number && identities.length == 1) vibegramAppendLocalStar(value, false);
+        CharSequence subtitle = (number ? getString(R.string.AnonymousNumber) : getString(R.string.Username)) + " · ★ lokal";
         if (!number && identities.length > 1) {
             SpannableStringBuilder extra = new SpannableStringBuilder();
             for (int i = 1; i < identities.length; i++) {
                 if (i > 1) extra.append(", ");
                 extra.append(vibegramIdentityLink(field, identities[i]));
             }
+            vibegramAppendLocalStar(extra, false);
             SpannableStringBuilder also = new SpannableStringBuilder(getString(R.string.UsernameAlso));
             int placeholder = also.toString().indexOf("%1$s");
             if (placeholder >= 0) also.replace(placeholder, placeholder + 4, extra);
             else { also.clear(); also.append("sowie ").append(extra); }
-            subtitle = also.append(" · nur lokal");
+            subtitle = also.append(" · ★ lokal");
         }
         cell.setTextAndValue(value, subtitle, position == numberRow || position == setUsernameRow);
         cell.setContentDescriptionValueFirst(false);

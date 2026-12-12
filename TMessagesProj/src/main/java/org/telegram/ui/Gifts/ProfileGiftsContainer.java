@@ -2159,7 +2159,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             GiftSheet.GiftCell cell = new GiftSheet.GiftCell(context, currentAccount, resourcesProvider);
             frame.addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
             TextView label = new TextView(context);
-            label.setText("VORSCHAU");
+            label.setText("★ lokal");
             label.setTextSize(10);
             label.setTextColor(0xFFFFFFFF);
             label.setBackgroundColor(0xCC202124);
